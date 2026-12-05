@@ -1,0 +1,647 @@
+#%% md
+---
+# 9. From sample to population: sampling distributions
+
+> **Kiran:** "I weighed 16 boxes. How far off can the average be?"
+
+**In plain words.** A **statistic** is any number you compute from a sample: the mean, the variance, the largest value. Before you take the sample you do not know what it will be, so a statistic is itself a random variable, and it has its own distribution, called its **sampling distribution**. That distribution tells you how much the statistic would change if you repeated the whole study. It is the bridge from "what I saw" to "what is true".
+
+The usual assumption is a **simple random sample**: observations $X_1, \dots, X_n$ that are independent and all come from the same distribution (often written "i.i.d.").
+
+#%% fig sampling
+
+#%% md
+**By hand.** Individual boxes vary with standard deviation 4 g. The mean of 16 boxes varies much less: 4 / √16 = **1 g**. That number is the **standard error** of the mean. If the machine is truly set to 500 g, a sample mean below 498 g is 2 standard errors low, which happens with chance Φ(−2) = **0.023**. An individual box below 498 g is nothing unusual (chance 0.31); a *mean of 16* below 498 g is.
+
+**The formula.** For a simple random sample from a distribution with mean $\mu$ and variance $\sigma^2$:
+
+$$E(\bar{X}) = \mu \qquad V(\bar{X}) = \frac{\sigma^2}{n} \qquad \sigma_{\bar{X}} = \frac{\sigma}{\sqrt{n}} \ \ \text{(the standard error)}$$
+
+For the total $S_n = X_1 + \dots + X_n$: $E(S_n) = n\mu$ and $V(S_n) = n\sigma^2$.
+
+| If the population is | then the sample mean is |
+|---|---|
+| normal | exactly normal, $N(\mu, \sigma^2/n)$, for any $n$ |
+| anything with a finite variance | approximately normal, $N(\mu, \sigma^2/n)$, once $n$ is large: the **central limit theorem** |
+| Bernoulli($p$) | the total $S_n$ is Binomial($n, p$), and approximately $N(np, npq)$ for large $n$ |
+
+The **central limit theorem (CLT)** is why the normal curve is everywhere: averages of almost anything end up bell-shaped. A common rule of thumb is $n \ge 30$, more if the data is very lopsided.
+
+When the mathematics is too hard, find a sampling distribution by **simulation**: choose the statistic, the population, the sample size $n$ and the number of repeats $k$; draw $k$ samples; compute the statistic on each; draw the histogram.
+
+#%% plan Watch a sampling distribution form
+1. Check the hand numbers: the standard error and the two "below 498" chances.
+2. Take a very lopsided population: gaps between customers.
+3. Draw 5,000 samples for each of three sample sizes and keep each sample's mean.
+4. Compare the spread of those means with σ/√n.
+5. Plot the three histograms on a shared axis.
+
+#%% code
+se = 4 / sqrt(16)
+print("standard error", se, "| P(mean of 16 < 498)", r(stats.norm(500, se).cdf(498), 3), "| P(one box < 498)", r(stats.norm(500, 4).cdf(498), 2))
+
+fig, axes = plt.subplots(1, 3, figsize=(10.4, 2.9), sharex=True)
+for ax, n in zip(axes, (1, 5, 40)):
+    means = rng.exponential(2.5, (5_000, n)).mean(axis=1)        # population mean 2.5, sd 2.5
+    ax.hist(means, bins=50, color=BLUE if n == 1 else AQUA)
+    ax.set(title=f"means of n = {n}", xlabel="minutes", xlim=(0, 9), yticks=[])
+    print(f"n = {n:>2}: spread of the means {means.std():.3f} | sigma / sqrt(n) = {2.5 / sqrt(n):.3f}")
+plt.tight_layout(); plt.show()
+
+#%% md
+**Read the plot.** The single gaps (left) are piled against zero with a long tail. Means of 40 gaps (right) are a narrow bell centred on 2.5, although nothing about the population changed. The spread shrinks like $1/\sqrt{n}$: to halve the wobble you need four times the data.
+
+> **Named mistake: The Spread Swap.** Mixing up the standard deviation (how much individual boxes vary: 4 g) with the standard error (how much the *mean* varies: 1 g). More data shrinks the standard error. It does not shrink the standard deviation; boxes stay as variable as they ever were.
+
+---
+# 10. Point estimation: the best single guess
+
+> **Kiran:** "Give me your best single guess."
+
+**In plain words.** The true value you are after (the real mean weight, the real share of customers who like the new box) is a **parameter**, written $\theta$. It is fixed but unknown. An **estimator** $\hat{\theta}$ is a recipe that turns a sample into a guess; the number it produces for your particular sample is the **estimate**.
+
+Two things can go wrong with a recipe. It can be off-target on average (**bias**), or it can scatter widely from sample to sample (**variance**). The **mean squared error** counts both:
+
+$$\text{MSE} = E[(\hat{\theta} - \theta)^2] = V(\hat{\theta}) + (\text{bias})^2 \qquad \text{bias} = E(\hat{\theta}) - \theta$$
+
+An estimator is **unbiased** if $E(\hat{\theta}) = \theta$. Among unbiased estimators, prefer the one with the smallest variance (the **MVUE**, minimum-variance unbiased estimator). The **standard error** of an estimator is its standard deviation $\sigma_{\hat{\theta}}$; when that involves unknowns, plug in estimates to get the **estimated standard error** $s_{\hat{\theta}}$.
+
+| Parameter | Usual estimator | Property |
+|---|---|---|
+| Population mean $\mu$ | sample mean $\bar{X}$ | unbiased; MVUE when the population is normal |
+| Population variance $\sigma^2$ | $S^2 = \sum (X_i - \bar{X})^2 / (n-1)$ | unbiased, thanks to the $n - 1$ |
+| Population proportion $p$ | $\hat{p} = X/n$ | unbiased |
+
+**By hand: why n − 1.** Sample: 2, 4, 6. Mean 4. Squared distances: 4 + 0 + 4 = 8. Dividing by $n$ gives 2.67; dividing by $n - 1$ gives 4. The code below repeats this over thousands of samples from a population whose true variance is known, and only the $n-1$ version averages to the truth.
+
+## Two general recipes for building an estimator
+
+**Method of moments.** Set the sample's averages equal to the distribution's theoretical averages and solve. The $k$-th **population moment** is $E(X^k)$; the $k$-th **sample moment** is $\frac{1}{n}\sum X_i^k$. With $m$ unknown parameters, match the first $m$ moments.
+*By hand:* gaps between customers average 2.5 minutes. An exponential has $E(X) = 1/\lambda$. Setting $1/\lambda = 2.5$ gives $\hat{\lambda} = 0.4$ per minute.
+
+**Maximum likelihood.** Write down the probability of the data you actually saw as a function of the unknown parameter. That function is the **likelihood**, $f(x_1, \dots, x_n; \theta)$ read with the data fixed and $\theta$ varying. Choose the $\theta$ that makes it largest. It works best when the sample is large.
+*By hand:* customers in five ten-minute slots: 3, 5, 4, 6, 2. For a Poisson the likelihood peaks at the sample mean: $\hat{\mu} = 20 / 5 = 4$. For the exponential above it peaks at $\hat{\lambda} = 1/\bar{x}$, the same answer the method of moments gave. The two recipes often agree and sometimes do not.
+
+**MAP: maximum likelihood with a prior opinion.** If you held a belief about $\theta$ before seeing data, Bayes' rule combines the two: posterior ∝ likelihood × prior. The **maximum a posteriori (MAP)** estimate is the peak of the posterior.
+*By hand:* 7 of 10 tasters liked a new sweet. Maximum likelihood says 0.70. Suppose Kiran's prior is "probably near half", a Beta(2, 2). The posterior is Beta(2 + 7, 2 + 3) = Beta(9, 5), whose peak is (9 − 1) / (9 + 5 − 2) = **0.667**. The prior pulls the estimate towards 0.5, and its pull fades as data accumulates. In machine learning this is exactly what regularisation does.
+
+#%% plan Test the recipes
+1. Draw 20,000 samples of size 5 from a population with variance 16; compute the variance both ways on each.
+2. Average each version over all samples and compare with 16.
+3. Method of moments: estimate the exponential rate from simulated gaps.
+4. Maximum likelihood: scan many values of μ and find the one that makes the five counts most probable.
+5. MAP: scan values of p and find the peak of likelihood × prior for 7 likes out of 10.
+
+#%% code
+samples = rng.normal(500, 4, (20_000, 5))                            # true variance = 16
+print("divide by n  :", r(samples.var(axis=1, ddof=0).mean(), 2), "<- too small on average")
+print("divide by n-1:", r(samples.var(axis=1, ddof=1).mean(), 2), "<- on target")
+assert round(float(np.var([2, 4, 6], ddof=1)), 2) == 4 and round(float(np.var([2, 4, 6])), 2) == 2.67
+
+gaps = rng.exponential(2.5, 500)
+print("method of moments, rate per minute:", r(1 / gaps.mean(), 3), "(true 0.4)")
+
+counts = np.array([3, 5, 4, 6, 2])
+mus = np.linspace(1, 8, 701)
+loglik = np.array([stats.poisson(m).logpmf(counts).sum() for m in mus])   # log keeps tiny numbers manageable
+print("maximum-likelihood mu:", r(mus[loglik.argmax()], 2), "| sample mean:", counts.mean())
+assert np.isclose(mus[loglik.argmax()], counts.mean())
+
+ps = np.linspace(0.001, 0.999, 999)
+posterior = stats.binom.pmf(7, 10, ps) * stats.beta(2, 2).pdf(ps)
+print("MLE:", r(ps[stats.binom.pmf(7, 10, ps).argmax()], 3), "| MAP with a Beta(2, 2) prior:", r(ps[posterior.argmax()], 3))
+assert round(float(ps[posterior.argmax()]), 3) == 0.667
+
+#%% md
+<details><summary><b>Check yourself:</b> an estimator is unbiased but varies enormously from sample to sample. Another is slightly biased and very steady. Which has the lower MSE?</summary>
+
+Possibly the biased one. MSE adds variance and squared bias, so a small bias can be a good trade for a large drop in variance. Ridge regression in the machine learning sheet makes exactly this trade.
+</details>
+
+---
+# 11. Confidence intervals: a range you can trust
+
+> **Kiran:** "Now give me a range I can trust."
+
+**In plain words.** A single guess is almost certainly a little wrong, and it does not say by how much. A **confidence interval** is a guess with its uncertainty attached: "between 500.2 and 502.2 grams". The recipe is always
+
+$$\text{estimate} \ \pm\ (\text{a multiplier}) \times (\text{standard error})$$
+
+The multiplier comes from a known curve (normal, or t) and sets the **confidence level**, written $100(1-\alpha)\%$. For 95%, $\alpha = 0.05$ and the normal multiplier is $z_{\alpha/2} = 1.96$.
+
+**Where the recipe comes from.** (1) Find a quantity whose distribution you know: $Z = (\bar{X} - \mu)/(\sigma/\sqrt{n})$ is standard normal. (2) Cut off the tails: $P(-1.96 \le Z \le 1.96) = 0.95$. (3) Rearrange the inequality until $\mu$ stands alone in the middle.
+
+**What "95% confident" means.** The interval is random, because it is built from a random sample; $\mu$ is not. If you repeated the study many times and built an interval each time, about 95% of those intervals would cover $\mu$. Any one interval either covers it or does not, and you cannot tell which.
+
+#%% fig coverage
+
+#%% md
+**By hand.**
+
+| Situation | Working | 95% interval |
+|---|---|---|
+| Mean, $\sigma$ known: 64 boxes, mean 501.2, $\sigma$ = 4 | SE = 4 / 8 = 0.5; 1.96 × 0.5 = 0.98 | **500.22 to 502.18** |
+| Mean, small sample, $\sigma$ unknown: 9 boxes, mean 503, $s$ = 6 | SE = 6 / 3 = 2; $t_{0.025,\,8}$ = 2.306; 2.306 × 2 = 4.61 | **498.39 to 507.61** |
+| Proportion: 120 of 400 customers chose the new box | $\hat{p}$ = 0.30; SE = √(0.3 × 0.7 / 400) = 0.0229; × 1.96 = 0.045 | **0.255 to 0.345** |
+| Variance: 9 boxes, $s^2$ = 36 | 8 × 36 / 17.53 and 8 × 36 / 2.18 | **16.4 to 132.1** (sd: 4.05 to 11.49) |
+| One-sided lower bound, first row's data | 501.2 − 1.645 × 0.5 | mean is **at least 500.38** |
+| Sample size for a total width of 1 g, $\sigma$ = 4 | (2 × 1.96 × 4 / 1)² = 245.9 | **246 boxes** |
+
+**The formula.**
+
+| Interval for | Formula | When |
+|---|---|---|
+| Mean, $\sigma$ known | $\bar{x} \pm z_{\alpha/2}\, \dfrac{\sigma}{\sqrt{n}}$ | normal population, or large $n$ |
+| Mean, large sample | $\bar{x} \pm z_{\alpha/2}\, \dfrac{s}{\sqrt{n}}$ | $n$ above about 40; $s$ stands in for $\sigma$ |
+| Mean, small sample | $\bar{x} \pm t_{\alpha/2,\,n-1}\, \dfrac{s}{\sqrt{n}}$ | population roughly normal |
+| Proportion | $\hat{p} \pm z_{\alpha/2} \sqrt{\dfrac{\hat{p}(1-\hat{p})}{n}}$ | $n\hat{p} \ge 10$ and $n(1-\hat{p}) \ge 10$ |
+| Any large-sample estimator | $\hat{\theta} \pm z_{\alpha/2}\, s_{\hat{\theta}}$ | $\hat{\theta}$ roughly normal and unbiased |
+| Variance | $\left( \dfrac{(n-1)s^2}{\chi^2_{\alpha/2,\,n-1}},\ \dfrac{(n-1)s^2}{\chi^2_{1-\alpha/2,\,n-1}} \right)$ | normal population |
+| One-sided bound | replace $z_{\alpha/2}$ by $z_\alpha$ (or $t_{\alpha/2}$ by $t_\alpha$) and keep one end | you only care about "at least" or "at most" |
+| Sample size | $n = \left( \dfrac{2\, z_{\alpha/2}\, \sigma}{w} \right)^2$ | to get total width $w$ |
+
+**The t distribution.** With a small sample you do not know $\sigma$ and must use $s$, which is itself uncertain. $T = (\bar{X} - \mu)/(S/\sqrt{n})$ then follows a **t distribution** with $n - 1$ **degrees of freedom**: a bell like the normal, symmetric around 0, with fatter tails. The fewer the degrees of freedom the fatter the tails and the larger the multiplier; by about 40 it is nearly the normal.
+
+**The chi-square distribution.** For a normal population, $(n-1)S^2/\sigma^2$ follows a **chi-square** ($\chi^2$) distribution with $n - 1$ degrees of freedom. It is never negative and has a long right tail, which is why the variance interval is lopsided. For an interval for $\sigma$, take square roots of both ends.
+
+**The bootstrap: an interval for anything.** When no formula exists (a median, a ratio, a model's accuracy), resample your own data: draw $n$ observations *with replacement* from the sample, compute the statistic, repeat a few thousand times, and take the middle 95% of the results.
+
+> **Named mistake: The Confidence Con.** Saying "there is a 95% chance the true mean is in this interval". The true mean is not random; the interval is. The 95% describes the long-run success rate of the recipe. A related slip: a wider interval is not a worse study by itself, it is an honest report of less data.
+
+#%% plan Build six intervals and test the meaning of "95%"
+1. Compute each row of the hand table with the right multiplier from scipy.
+2. Simulate 10,000 studies of 9 boxes from a population whose mean is known to be 500.
+3. Build a t interval in each study and count how often it covers 500.
+4. Repeat with the normal multiplier 1.96 to see what goes wrong for small samples.
+5. Bootstrap an interval for a median, which has no simple formula.
+
+#%% code
+z, t8 = stats.norm.ppf(0.975), stats.t.ppf(0.975, df=8)
+print("multipliers: z", r(z, 3), "| t with 8 df", r(t8, 3))
+print("mean, sigma known :", r(501.2 - z * 0.5, 2), "to", r(501.2 + z * 0.5, 2))
+print("mean, t interval  :", r(503 - t8 * 2, 2), "to", r(503 + t8 * 2, 2))
+se_p = sqrt(0.3 * 0.7 / 400)
+print("proportion        :", r(0.3 - z * se_p, 3), "to", r(0.3 + z * se_p, 3))
+lo, hi = 8 * 36 / stats.chi2.ppf(0.975, 8), 8 * 36 / stats.chi2.ppf(0.025, 8)
+print("variance          :", r(lo, 1), "to", r(hi, 1), "| sd:", r(sqrt(lo), 2), "to", r(sqrt(hi), 2))
+print("lower bound       :", r(501.2 - stats.norm.ppf(0.95) * 0.5, 2), "| sample size for width 1:", int(np.ceil((2 * z * 4 / 1) ** 2)))
+assert round(503 - t8 * 2, 2) == 498.39 and int(np.ceil((2 * z * 4) ** 2)) == 246
+
+studies = rng.normal(500, 4, (10_000, 9))
+m, s = studies.mean(axis=1), studies.std(axis=1, ddof=1)
+for name, mult in (("t multiplier", t8), ("z multiplier", z)):
+    covered = np.abs(m - 500) <= mult * s / 3
+    print(f"{name}: {covered.mean():.3f} of 10,000 intervals cover the true mean")
+
+order_values = rng.lognormal(6, 0.6, 80)                              # lopsided: a few very large orders
+boot = np.median(rng.choice(order_values, (4_000, 80), replace=True), axis=1)
+print("median order", r(np.median(order_values), 0), "| bootstrap 95% interval", np.percentile(boot, [2.5, 97.5]).round(0).tolist())
+
+#%% md
+**Read the output.** With the t multiplier about 95% of the intervals cover the truth, as promised. With 1.96 on a sample of 9 the figure drops to roughly 92%: the interval claims more certainty than it has.
+
+<details><summary><b>Check yourself:</b> you want the interval half as wide. How many times more data do you need?</summary>
+
+Four times. The width is proportional to 1/√n, so halving it needs n to grow by 2² = 4.
+</details>
+
+---
+# 12. Hypothesis testing: is it real or is it luck?
+
+> **Kiran:** "Is the machine really set to 500?"
+
+**In plain words.** A hypothesis test is a court trial for a claim. The **null hypothesis** $H_0$ is the "nothing is going on" claim, assumed true unless the evidence is overwhelming: the machine is set to 500. The **alternative** $H_a$ is what you would conclude instead: it is not. As in court, the verdict is "reject $H_0$" or "fail to reject $H_0$", never "$H_0$ is proved". Lack of evidence against a claim is not evidence for it.
+
+**The four moves.**
+
+1. State $H_0$ (always with an equals sign: $\mu = 500$) and $H_a$ ($\mu \ne 500$, or $>$, or $<$).
+2. Compute a **test statistic**: how many standard errors the data lies from what $H_0$ says.
+3. Turn it into a **p-value**: assuming $H_0$ is true, the chance of a result at least as contradictory as the one you got.
+4. Compare with a **significance level** $\alpha$ fixed in advance (usually 0.05). If the p-value is below $\alpha$, reject $H_0$.
+
+Equivalently, fix a **rejection region** in advance, such as $|z| \ge 1.96$, and reject when the statistic lands in it. The p-value is the smallest $\alpha$ at which you would reject.
+
+**Two ways to be wrong.**
+
+#%% fig errors
+
+#%% md
+Once the test and the sample size are fixed, shrinking $\alpha$ makes $\beta$ grow: demanding more evidence before you act means missing more real effects. The only way to shrink both is more data. The **power** of a test, $1 - \beta$, is the chance of catching an effect of a given size; the **power function** gives that chance for every possible true value of the parameter (at the null value it equals $\alpha$).
+
+**By hand.**
+
+| Test | Data | Statistic | p-value | Verdict at 0.05 |
+|---|---|---|---|---|
+| **z-test** for a mean, $\sigma$ known | 64 boxes, mean 501.2, $\sigma$ = 4, $H_0$: $\mu$ = 500 | z = 1.2 / 0.5 = 2.4 | 2 × (1 − Φ(2.4)) = **0.016** | reject |
+| **t-test** for a mean, $\sigma$ unknown | 9 boxes, mean 503, $s$ = 6 | t = 3 / 2 = 1.5, 8 df | **0.172** | fail to reject |
+| **z-test** for a proportion | 120 of 400 chose the new box, $H_0$: $p$ = 0.25 | z = 0.05 / √(0.25 × 0.75 / 400) = 2.31 | **0.021** | reject |
+
+The second row is worth a pause: a 3-gram gap is not significant with 9 boxes, while a 1.2-gram gap is significant with 64. Significance depends on the size of the sample as much as on the size of the gap.
+
+**Power, by hand.** In the first row, $H_0$ is rejected when the sample mean is above 500 + 1.96 × 0.5 = 500.98 (or below 499.02). If the machine is truly at 501, the mean of 64 boxes is centred on 501 with standard error 0.5, so it exceeds 500.98 about half the time: power ≈ **0.52**. A real 1-gram drift would be caught only every second time.
+
+**The formula.**
+
+| Test | Statistic | Reference curve | Use when |
+|---|---|---|---|
+| z-test, mean | $z = \dfrac{\bar{x} - \mu_0}{\sigma/\sqrt{n}}$ | standard normal | $\sigma$ known, or $n$ above about 40 with $s$ |
+| t-test, mean | $t = \dfrac{\bar{x} - \mu_0}{s/\sqrt{n}}$ | t, $n-1$ df | small sample, roughly normal population |
+| z-test, proportion | $z = \dfrac{\hat{p} - p_0}{\sqrt{p_0(1-p_0)/n}}$ | standard normal | $np_0 \ge 10$ and $n(1-p_0) \ge 10$ |
+
+| Alternative | p-value |
+|---|---|
+| $H_a$: $\mu \ne \mu_0$ (two-sided) | area in both tails beyond $\pm \lvert z \rvert$ |
+| $H_a$: $\mu > \mu_0$ | area to the right of $z$ |
+| $H_a$: $\mu < \mu_0$ | area to the left of $z$ |
+
+$\alpha = P(\text{reject } H_0 \mid H_0 \text{ true})$, the type I error rate. $\beta = P(\text{fail to reject } H_0 \mid H_0 \text{ false})$, the type II error rate.
+
+> **Named mistake: The p-Value Promise.** Reading p = 0.016 as "a 98.4% chance the machine is off". It means: if the machine were set correctly, a gap this large would appear in about 1.6% of samples. And "significant" is not "important": with enough data a 0.1-gram gap is significant and nobody cares. Report the size of the effect and its interval alongside the p-value.
+
+#%% plan Run three tests and measure power
+1. Compute z and its two-sided p-value for the 64-box sample.
+2. Compute t and its p-value for the 9-box sample from the summary numbers.
+3. Compute z and its p-value for the proportion.
+4. Find the power against a true mean of 501 by formula, then by simulating 20,000 studies.
+5. Simulate studies where H0 is true and count false alarms: the rate should be α.
+
+#%% code
+z_stat = (501.2 - 500) / (4 / sqrt(64))
+print("z-test: z =", r(z_stat, 2), "| p =", r(2 * stats.norm.sf(abs(z_stat)), 3))
+t_stat = (503 - 500) / (6 / sqrt(9))
+print("t-test: t =", r(t_stat, 2), "| p =", r(2 * stats.t.sf(abs(t_stat), df=8), 3))
+z_prop = (0.30 - 0.25) / sqrt(0.25 * 0.75 / 400)
+print("proportion: z =", r(z_prop, 2), "| p =", r(2 * stats.norm.sf(abs(z_prop)), 3))
+assert round(2 * stats.norm.sf(2.4), 3) == 0.016 and round(2 * stats.t.sf(1.5, 8), 3) == 0.172
+
+crit = 1.96 * 0.5
+power = stats.norm(501, 0.5).sf(500 + crit) + stats.norm(501, 0.5).cdf(500 - crit)
+print("power against a true mean of 501:", r(power, 2))
+
+def reject_rate(true_mean, n=64, sims=20_000):
+    means = rng.normal(true_mean, 4, (sims, n)).mean(axis=1)
+    return np.mean(np.abs((means - 500) / (4 / sqrt(n))) >= 1.96)
+
+print("simulated: reject rate when the mean is 501:", r(reject_rate(501), 2), "| when it really is 500:", r(reject_rate(500), 3))
+
+#%% md
+<details><summary><b>Check yourself:</b> a test gives p = 0.30. A colleague concludes "so the machine is set correctly". What is wrong with that?</summary>
+
+A large p-value means the data is compatible with 500; it is also compatible with 500.5 or 499. With a small sample the test may simply lack the power to notice a drift. "Fail to reject" is not "proved true". A confidence interval shows the whole range of values the data cannot rule out.
+</details>
+
+---
+# 13. Comparing groups
+
+> **Kiran:** "Did the new display sell more?"
+
+**In plain words.** Most real questions compare things: before and after, version A and version B, three recipes. The logic stays the same (difference divided by its standard error); what changes is how the standard error is built. The first thing to settle is whether the two sets of numbers are **paired** (the same shops measured twice) or **independent** (different shops).
+
+#%% fig whichtest
+
+#%% md
+**Paired t-test, by hand.** Six shops; daily sales before and after the new display. Work only with the six differences: 3, 5, −1, 4, 2, 5.
+
+- mean difference: 18 / 6 = **3**
+- squared distances from 3: 0, 4, 16, 1, 1, 4, total 26; variance 26 / 5 = 5.2; standard deviation **2.28**
+- standard error: 2.28 / √6 = **0.93**
+- t = 3 / 0.93 = **3.22** with 5 degrees of freedom; p ≈ **0.023**
+
+Pairing removes the differences *between* shops (a big shop is big before and after), leaving only the change. Ignore the pairing and that shop-to-shop noise can drown the effect.
+
+**Two proportions (an A/B test), by hand.** Old box shown to 400 visitors, 120 bought (0.300). New box shown to 400, 150 bought (0.375).
+
+- pooled rate if there were no difference: 270 / 800 = 0.3375
+- standard error: √(0.3375 × 0.6625 × (1/400 + 1/400)) = **0.0334**
+- z = 0.075 / 0.0334 = **2.24**; p ≈ **0.025**
+
+**ANOVA, by hand.** Three recipes, two taste scores each: (4, 6), (7, 9), (10, 12). Group means 5, 8, 11; overall mean 8.
+
+- **between** groups: 2 × [(5−8)² + (8−8)² + (11−8)²] = 36, over 3 − 1 = 2 degrees of freedom → 18
+- **within** groups: each group contributes 1 + 1 = 2, total 6, over 6 − 3 = 3 degrees of freedom → 2
+- **F** = 18 / 2 = **9**; p ≈ **0.054**
+
+**Analysis of variance (ANOVA)** asks whether the group means differ by more than the scatter inside groups would explain. A large F says at least one mean differs; it does not say which.
+
+**The formula.**
+
+| Comparison | Statistic | Reference |
+|---|---|---|
+| Paired means | $t = \dfrac{\bar{d}}{s_d / \sqrt{n}}$, with $d_i$ the differences | t, $n - 1$ df |
+| Two independent means (Welch) | $t = \dfrac{\bar{x}_1 - \bar{x}_2}{\sqrt{s_1^2/n_1 + s_2^2/n_2}}$ | t, df from the Welch formula |
+| Two proportions | $z = \dfrac{\hat{p}_1 - \hat{p}_2}{\sqrt{\hat{p}(1-\hat{p})\,(1/n_1 + 1/n_2)}}$, $\hat{p}$ pooled | standard normal |
+| Three or more means | $F = \dfrac{\text{between-group mean square}}{\text{within-group mean square}}$ | F, $k-1$ and $N-k$ df |
+| Two groups, not normal | Mann–Whitney U, a test on ranks | its own table |
+
+**Effect size.** A p-value says whether a difference is distinguishable from luck, not how big it is. **Cohen's d** is the difference in means divided by the standard deviation: about 0.2 is small, 0.5 medium, 0.8 large.
+
+**Many tests at once.** Test 20 things at $\alpha = 0.05$ when nothing is going on, and the chance of at least one false alarm is $1 - 0.95^{20} = 0.64$. The **Bonferroni** correction tests each at $\alpha / (\text{number of tests})$, here 0.0025.
+
+> **Named mistake: The Peek.** Checking an A/B test every day and stopping the moment p dips below 0.05. Each look is another chance for luck to cross the line, so the false-alarm rate climbs far above 5%. Decide the sample size before you start and test once, at the end. Its cousin, **the Fishing Trip**, is testing twenty metrics and reporting the one that came up significant.
+
+#%% plan Three comparisons and one warning
+1. Paired test: compute t from the six differences, then confirm with the library.
+2. Show what happens to the same data if the pairing is ignored.
+3. A/B test: compute z for the two proportions.
+4. ANOVA: compute F by hand from the between and within sums, then confirm with the library.
+5. Simulate an A/B test with no real difference, peeking 20 times, and count false alarms.
+
+#%% code
+before = np.array([52, 40, 61, 35, 48, 57]); after = before + np.array([3, 5, -1, 4, 2, 5])
+d = after - before
+t_paired = d.mean() / (d.std(ddof=1) / sqrt(len(d)))
+print("paired: t =", r(t_paired, 2), "| p =", r(stats.ttest_rel(after, before).pvalue, 3))
+print("same data, pairing ignored: p =", r(stats.ttest_ind(after, before, equal_var=False).pvalue, 3))
+assert np.isclose(t_paired, stats.ttest_rel(after, before).statistic)
+
+pa, pb, n_each = 120 / 400, 150 / 400, 400
+pooled = (120 + 150) / 800
+z_ab = (pb - pa) / sqrt(pooled * (1 - pooled) * (2 / n_each))
+print("A/B test: z =", r(z_ab, 2), "| p =", r(2 * stats.norm.sf(z_ab), 3))
+
+groups = [np.array([4, 6]), np.array([7, 9]), np.array([10, 12])]
+grand = np.concatenate(groups).mean()
+between = sum(len(g) * (g.mean() - grand) ** 2 for g in groups) / (3 - 1)
+within = sum(((g - g.mean()) ** 2).sum() for g in groups) / (6 - 3)
+print("ANOVA: F =", r(between / within, 2), "| library:", r(stats.f_oneway(*groups).statistic, 2), "| p =", r(stats.f_oneway(*groups).pvalue, 3))
+assert np.isclose(between / within, 9)
+
+def peeking_false_alarm(sims=2_000, days=20, per_day=50):
+    alarms = 0
+    for _ in range(sims):
+        a = rng.random((days, per_day)) < 0.3; b = rng.random((days, per_day)) < 0.3     # no real difference
+        na = np.arange(1, days + 1) * per_day
+        ra, rb = a.sum(axis=1).cumsum() / na, b.sum(axis=1).cumsum() / na
+        pool = (ra + rb) / 2
+        zs = (rb - ra) / np.sqrt(pool * (1 - pool) * 2 / na)
+        alarms += np.any(np.abs(zs) >= 1.96)                                              # stop at the first "significant" day
+    return alarms / sims
+
+print("false alarms when testing once at the end: about 0.05 | when peeking daily:", r(peeking_false_alarm(), 2))
+print("chance of at least one false alarm in 20 independent tests:", r(1 - 0.95**20, 2))
+
+#%% md
+**Read the output.** The paired test finds the display effect (p ≈ 0.02). The same twelve numbers treated as two unrelated groups give a p-value near 0.6, because shop-to-shop variation swamps a 3-unit change. And peeking every day turns a 5% false-alarm rate into something several times larger.
+
+<details><summary><b>Check yourself:</b> ANOVA on five recipes gives p = 0.01. Can Kiran conclude recipe 3 is the best?</summary>
+
+No. ANOVA says only that not all five means are equal. To find which differ she needs follow-up pairwise comparisons, with a correction for doing several tests.
+</details>
+
+---
+# 14. Simple linear regression
+
+> **Kiran:** "Do leaflets bring sales?"
+
+**In plain words.** Regression draws the straight line that best follows a cloud of points, so you can say how much $y$ changes when $x$ goes up by one, and predict $y$ for a new $x$. Statistics adds what the machine learning sheet left out: how *sure* you can be of that slope.
+
+**The model.** $Y = \beta_0 + \beta_1 x + \varepsilon$. $\beta_0$ is the intercept, $\beta_1$ the slope, and $\varepsilon$ is everything $x$ cannot explain, assumed to be independent draws from $N(0, \sigma^2)$. So for a given $x$ the *average* response is $E(Y \mid x) = \beta_0 + \beta_1 x$ and the scatter around it is $V(Y \mid x) = \sigma^2$, the same at every $x$. $x$ is called the predictor (or covariate) and $y$ the response.
+
+**By hand.** Five weeks: leaflets handed out (hundreds) and boxes sold (hundreds): (1, 2), (2, 3), (3, 5), (4, 4), (5, 6).
+
+| Step | Working | Result |
+|---|---|---|
+| Means | $\bar{x}$ = 15 / 5, $\bar{y}$ = 20 / 5 | 3 and 4 |
+| $S_{xx}$ | 4 + 1 + 0 + 1 + 4 | 10 |
+| $S_{yy}$ | 4 + 1 + 1 + 0 + 4 | 10 |
+| $S_{xy}$ | (−2)(−2) + (−1)(−1) + (0)(1) + (1)(0) + (2)(2) | 9 |
+| Slope $\hat{\beta}_1$ | 9 / 10 | **0.9** |
+| Intercept $\hat{\beta}_0$ | 4 − 0.9 × 3 | **1.3** |
+| Correlation $r$ | 9 / √(10 × 10) | 0.9 |
+| $R^2$ | 0.9² | **0.81** |
+| Leftover (SSE) | 10 − 0.9 × 9 | 1.9 |
+| Noise $\hat{\sigma}$ | √(1.9 / 3) | 0.80 |
+| SE of the slope | 0.80 / √10 | 0.25 |
+| t for the slope | 0.9 / 0.25 | **3.58**, 3 df, p ≈ 0.037 |
+| 95% interval for the slope | 0.9 ± 3.182 × 0.25 | **0.10 to 1.70** |
+
+Every extra hundred leaflets goes with about 90 more boxes, but with only five weeks the data cannot rule out anything from 10 to 170.
+
+#%% fig regression
+
+#%% md
+**The formula.** "Best" means **least squares**: choose the line that makes the sum of squared vertical misses, $\text{SSE} = \sum (y_i - \hat{y}_i)^2$, as small as possible. Setting the two partial derivatives of SSE to zero and solving gives
+
+$$\hat{\beta}_1 = \frac{S_{xy}}{S_{xx}} = \frac{\sum x_i y_i - n\bar{x}\bar{y}}{\sum x_i^2 - n\bar{x}^2} \qquad \hat{\beta}_0 = \bar{y} - \hat{\beta}_1 \bar{x}$$
+
+| Name | Formula | Meaning |
+|---|---|---|
+| Fitted value | $\hat{y}_i = \hat{\beta}_0 + \hat{\beta}_1 x_i$ | what the line says for $x_i$ |
+| Residual | $\hat{\varepsilon}_i = y_i - \hat{y}_i$ | the miss |
+| Residual sum of squares | $\text{SSE} = S_{yy} - \hat{\beta}_1 S_{xy} = S_{yy}(1 - r^2)$ | variation the line does not explain |
+| Regression sum of squares | $\text{SSR} = S_{yy} - \text{SSE}$ | variation the line does explain |
+| Noise estimate | $\hat{\sigma}^2 = \dfrac{\text{SSE}}{n-2}$ | $n-2$ because two numbers were estimated |
+| Sample correlation | $r = \dfrac{S_{xy}}{\sqrt{S_{xx} S_{yy}}}$ | strength of the straight-line link |
+| Coefficient of determination | $R^2 = \dfrac{\text{SSR}}{S_{yy}} = r^2$ | share of the variation in $y$ explained by $x$ |
+| SE of the slope | $\widehat{SE}(\hat{\beta}_1) = \dfrac{\hat{\sigma}}{\sqrt{S_{xx}}}$ | wobble of the slope from sample to sample |
+| SE of the intercept | $\widehat{SE}(\hat{\beta}_0) = \hat{\sigma}\sqrt{\dfrac{1}{n} + \dfrac{\bar{x}^2}{S_{xx}}}$ | wobble of the intercept |
+| Test and interval | $t = \dfrac{\hat{\beta}_1 - \beta_1}{\widehat{SE}(\hat{\beta}_1)}$, $\quad \hat{\beta}_1 \pm t_{\alpha/2,\,n-2}\,\widehat{SE}(\hat{\beta}_1)$ | t with $n - 2$ df |
+
+Testing $H_0$: $\beta_1 = 0$ asks "is there any straight-line relationship at all?". Because $\hat{\sigma} \approx s_y\sqrt{1 - r^2}$ is smaller than the plain spread of $y$, knowing $x$ has reduced your uncertainty about $y$.
+
+Regression is used to measure how much a predictor contributes, to predict the average response at a given $x$, and to attach an uncertainty to that prediction.
+
+> **Named mistake: The Long Reach.** Using the line far outside the range of $x$ you observed (**extrapolation**). Kiran saw 100 to 500 leaflets. The line says nothing reliable about 5,000; the town may run out of people long before that. A second trap is reading the slope as cause and effect: leaflets and sales may both rise in festival weeks.
+
+#%% plan Fit, then ask how sure
+1. Compute Sxx, Syy and Sxy, and from them the slope and intercept.
+2. Compute SSE, the noise estimate, R² and the slope's standard error.
+3. Turn the slope into a t statistic, a p-value and a 95% interval.
+4. Confirm everything with scipy's `linregress`.
+5. Plot the points, the line, and each residual as a vertical stick.
+
+#%% code
+lx = np.array([1, 2, 3, 4, 5.0]); ly = np.array([2, 3, 5, 4, 6.0]); n = len(lx)
+Sxx, Syy, Sxy = ((lx - lx.mean())**2).sum(), ((ly - ly.mean())**2).sum(), ((lx - lx.mean()) * (ly - ly.mean())).sum()
+b1 = Sxy / Sxx; b0 = ly.mean() - b1 * lx.mean()
+SSE = ((ly - (b0 + b1 * lx))**2).sum()
+sigma_hat = sqrt(SSE / (n - 2)); se_b1 = sigma_hat / sqrt(Sxx)
+t_b1 = b1 / se_b1; tcrit = stats.t.ppf(0.975, n - 2)
+print("slope", r(b1), "| intercept", r(b0), "| SSE", r(SSE), "| by the shortcut", r(Syy - b1 * Sxy))
+print("R^2", r(1 - SSE / Syy, 2), "| sigma-hat", r(sigma_hat, 2), "| SE(slope)", r(se_b1, 2))
+print("t", r(t_b1, 2), "| p", r(2 * stats.t.sf(t_b1, n - 2), 3), "| 95% interval", r(b1 - tcrit * se_b1, 2), "to", r(b1 + tcrit * se_b1, 2))
+
+fit = stats.linregress(lx, ly)
+assert np.allclose([fit.slope, fit.intercept, fit.rvalue**2, fit.stderr], [b1, b0, 0.81, se_b1])
+print("prediction for 6 hundred leaflets:", r(b0 + b1 * 6), "(outside the data: treat with care)")
+
+fig, ax = plt.subplots()
+ax.vlines(lx, ly, b0 + b1 * lx, color=ORANGE, linewidth=1.4, label="residuals")
+ax.plot([0.5, 5.5], [b0 + b1 * 0.5, b0 + b1 * 5.5], color=BLUE, label="least-squares line")
+ax.scatter(lx, ly, color=INK, s=28, zorder=3)
+ax.set(title="The line that makes the squared sticks smallest", xlabel="leaflets (hundreds)", ylabel="boxes sold (hundreds)"); ax.legend()
+plt.show()
+
+#%% md
+<details><summary><b>Check yourself:</b> R² is 0.81. Does that mean the slope is large?</summary>
+
+No. R² measures how tightly the points hug the line, not how steep the line is. A nearly flat line with points sitting exactly on it has a high R² and a tiny slope.
+</details>
+
+---
+# 15. Chi-square tests: counts in categories
+
+> **Kiran:** "Do young and old customers choose differently?"
+
+**In plain words.** When the data is counts in categories (flavours, age groups) there are no means to compare. The **chi-square test** compares the counts you **observed** with the counts you would **expect** if the null hypothesis were true. Big gaps, relative to what was expected, are evidence against it.
+
+$$\chi^2 = \sum \frac{(\text{observed} - \text{expected})^2}{\text{expected}}$$
+
+Counts spread over unordered categories follow a **multinomial** distribution, the many-category version of the binomial. The test needs every expected count to be at least 5.
+
+| Test | Question | Expected counts | Degrees of freedom |
+|---|---|---|---|
+| **Goodness of fit** | do the counts match stated proportions? | $n \times$ stated proportion | categories − 1 |
+| **Homogeneity** | several populations (rows): same mix of categories (columns) in each? | (row total × column total) / grand total | (rows − 1)(columns − 1) |
+| **Independence** | one population, two factors: are they unrelated, $p_{ij} = p_{i\cdot}\,p_{\cdot j}$? | (row total × column total) / grand total | (rows − 1)(columns − 1) |
+
+Homogeneity and independence use the same arithmetic. They differ in how the data was collected: fixed numbers from each population, or one sample cross-classified two ways.
+
+**Goodness of fit, by hand.** 120 customers choose among four flavours. If all were equally popular, 30 each. Observed: 40, 30, 28, 22.
+$\chi^2$ = (10² + 0² + 2² + 8²) / 30 = 168 / 30 = **5.6**, with 3 degrees of freedom. The 5% cut-off is 7.81, so **not** enough evidence that the flavours differ in popularity (p ≈ 0.13).
+
+**Independence, by hand.**
+
+| | Classic box | Premium box | Total |
+|---|---|---|---|
+| Under 40 | 30 | 20 | 50 |
+| 40 and over | 20 | 30 | 50 |
+| Total | 50 | 50 | 100 |
+
+Expected in every cell: 50 × 50 / 100 = 25. Each cell is off by 5, so $\chi^2$ = 4 × (25 / 25) = **4.0**, with (2−1)(2−1) = 1 degree of freedom. The cut-off is 3.84: age and choice of box **are** related (p ≈ 0.046).
+
+#%% plan Observed against expected
+1. Goodness of fit: compute χ² from the four counts and get its p-value.
+2. Independence: build the expected table from the row and column totals.
+3. Compute χ² for the table and its p-value.
+4. Confirm both with scipy.
+
+#%% code
+obs = np.array([40, 30, 28, 22]); exp_counts = np.full(4, 30.0)
+chi_gof = ((obs - exp_counts)**2 / exp_counts).sum()
+print("goodness of fit: chi-square =", r(chi_gof, 2), "| p =", r(stats.chi2.sf(chi_gof, df=3), 3), "| 5% cut-off", r(stats.chi2.ppf(0.95, 3), 2))
+assert np.isclose(chi_gof, stats.chisquare(obs).statistic)
+
+table = np.array([[30, 20], [20, 30]])
+expected = np.outer(table.sum(axis=1), table.sum(axis=0)) / table.sum()
+chi_ind = ((table - expected)**2 / expected).sum()
+print("expected counts:", expected.tolist())
+print("independence: chi-square =", r(chi_ind, 2), "| p =", r(stats.chi2.sf(chi_ind, df=1), 3))
+lib = stats.chi2_contingency(table, correction=False)       # correction=False matches the hand formula
+assert np.isclose(chi_ind, lib.statistic) and np.isclose(chi_ind, 4)
+
+#%% md
+> **Named mistake: The Thin Cell.** Running a chi-square test when some expected counts are below 5. The $\chi^2$ curve is only an approximation and it breaks down for small counts. Merge rare categories, collect more data, or use Fisher's exact test for a 2 × 2 table.
+
+<details><summary><b>Check yourself:</b> the survey is repeated with 1,000 customers and exactly the same percentages. What happens to χ² and to the conclusion?</summary>
+
+Every count is 10 times larger, so every (observed − expected)²/expected term is 10 times larger and χ² becomes 40. The evidence is now overwhelming. The *strength* of the relationship has not changed at all, only the amount of data behind it.
+</details>
+
+---
+# 16. Measuring information
+
+> **Kiran:** "How surprising is this, in one number?"
+
+**In plain words.** Three quantities from information theory turn up throughout machine learning. They are all averages of "surprise", where the surprise of an event with probability $p$ is $-\log_2 p$ bits: certain events carry no surprise, rare ones a lot.
+
+| Quantity | Formula | Plain meaning | Used for |
+|---|---|---|---|
+| **Entropy** | $H(P) = -\sum p_i \log_2 p_i$ | average surprise of one draw; how uncertain you are | decision-tree splits |
+| **Cross-entropy** | $H(P, Q) = -\sum p_i \log_2 q_i$ | average surprise if you *believe* $Q$ while the truth is $P$ | the loss function of classifiers |
+| **KL divergence** | $D_{KL}(P \parallel Q) = \sum p_i \log_2 \dfrac{p_i}{q_i} = H(P, Q) - H(P)$ | the extra surprise caused by believing the wrong distribution | comparing distributions, variational models |
+| **Mutual information** | $I(X; Y) = \sum_{x,y} p(x, y) \log_2 \dfrac{p(x, y)}{p_X(x)\,p_Y(y)}$ | how much knowing $X$ reduces uncertainty about $Y$ | feature selection |
+
+**By hand.** A customer either buys or does not.
+
+- If it is 50 / 50: $H$ = −(0.5 × −1 + 0.5 × −1) = **1 bit**. Maximum uncertainty.
+- If 90% buy: $H$ = −(0.9 × −0.152 + 0.1 × −3.322) = **0.469 bits**. You can mostly guess.
+- Truth is 50 / 50 but you believe 90 / 10: KL = 0.5 × log₂(0.5 / 0.9) + 0.5 × log₂(0.5 / 0.1) = 0.5 × (−0.848) + 0.5 × 2.322 = **0.737 bits** of avoidable surprise.
+
+KL divergence is zero only when the two distributions are identical, and it is **not symmetric**: $D_{KL}(P \parallel Q) \ne D_{KL}(Q \parallel P)$, so it is not a distance. Mutual information is the KL divergence between a joint table and the product of its margins: it is zero exactly when the variables are independent, and unlike correlation it notices curved relationships too.
+
+#%% plan Three information measures
+1. Write entropy and KL divergence as two short functions.
+2. Check the three hand numbers.
+3. Show that swapping the arguments of KL changes the answer.
+4. Compute the mutual information of the boxes-and-card table from section 8.
+
+#%% code
+def entropy(P):
+    P = np.asarray(P, float); P = P[P > 0]
+    return -(P * np.log2(P)).sum()
+
+def kl(P, Q):
+    P, Q = np.asarray(P, float), np.asarray(Q, float)
+    return (P * np.log2(P / Q)).sum()
+
+print("entropy 50/50:", r(entropy([0.5, 0.5]), 3), "| 90/10:", r(entropy([0.9, 0.1]), 3))
+print("KL(truth || belief):", r(kl([0.5, 0.5], [0.9, 0.1]), 3), "| swapped:", r(kl([0.9, 0.1], [0.5, 0.5]), 3))
+assert round(entropy([0.9, 0.1]), 3) == 0.469 and round(kl([0.5, 0.5], [0.9, 0.1]), 3) == 0.737
+
+mi = kl(joint.ravel(), np.outer(pX, pY).ravel())
+print("mutual information between boxes and paying by card:", r(mi, 3), "bits")
+
+#%% md
+---
+# 17. Quick reference
+
+## Which tool for which question
+
+| You have | You want | Use |
+|---|---|---|
+| one sample, a mean, $\sigma$ known or $n$ large | interval or test | z |
+| one small sample, a mean | interval or test | t, $n - 1$ df |
+| one sample, a proportion | interval or test | z for proportions |
+| one sample, a variance | interval | chi-square, $n - 1$ df |
+| the same units measured twice | did it change? | paired t |
+| two separate groups, means | do they differ? | two-sample (Welch) t |
+| two separate groups, proportions | do they differ? | two-proportion z (A/B test) |
+| three or more groups, means | do any differ? | one-way ANOVA |
+| counts in categories | match stated proportions? | chi-square goodness of fit |
+| a two-way table of counts | are the factors related? | chi-square independence |
+| two numeric variables | straight-line relationship? | correlation, simple linear regression |
+| a statistic with no formula | interval | bootstrap |
+
+## Distributions at a glance
+
+| Family | Counts or measures | Mean | Variance |
+|---|---|---|---|
+| Bernoulli($p$) | one yes/no try | $p$ | $pq$ |
+| Binomial($n, p$) | successes in $n$ tries | $np$ | $npq$ |
+| Geometric($p$) | tries until the first success | $1/p$ | $q/p^2$ |
+| Negative binomial($r, p$) | failures before the $r$-th success | $rq/p$ | $rq/p^2$ |
+| Poisson($\mu$) | events in a stretch of time | $\mu$ | $\mu$ |
+| Normal($\mu, \sigma^2$) | sums of many small effects | $\mu$ | $\sigma^2$ |
+| Exponential($\lambda$) | wait until the next event | $1/\lambda$ | $1/\lambda^2$ |
+| t ($\nu$ df) | a standardised mean using $s$ | 0 | $\nu/(\nu-2)$ |
+| Chi-square ($\nu$ df) | a scaled sample variance; a sum of squared gaps | $\nu$ | $2\nu$ |
+
+## Multipliers worth knowing
+
+| Confidence | 90% | 95% | 99% |
+|---|---|---|---|
+| $z_{\alpha/2}$ | 1.645 | 1.960 | 2.576 |
+
+## The named mistakes
+
+| Name | The trap | The cure |
+|---|---|---|
+| The Mean Machine | reporting a mean for lopsided data | use the median; always give a spread |
+| The Double Count | adding probabilities of overlapping events | subtract the overlap |
+| The Flipped Condition | reading $P(A \mid B)$ as $P(B \mid A)$ | name the group you are standing in; use Bayes |
+| The Wrong Family | binomial where tries are not fixed or not independent | ask what is fixed and what is random |
+| The Height Trap | reading a density's height as a probability | probabilities are areas |
+| Zero Means Nothing | "correlation 0, so unrelated" | plot the data; correlation sees only straight lines |
+| The Spread Swap | confusing standard deviation with standard error | sd is about individuals, SE about the estimate |
+| The Confidence Con | "95% chance the truth is in this interval" | the recipe succeeds 95% of the time |
+| The p-Value Promise | p as the chance the null is true; significant as important | report effect size and interval too |
+| The Peek | stopping an A/B test when p first dips below 0.05 | fix the sample size in advance |
+| The Long Reach | predicting far outside the observed range | stay within the data; slope is not cause |
+| The Thin Cell | chi-square with expected counts under 5 | merge categories or use an exact test |
+
+## Where to go next
+
+- `02-maths-for-data-science`: the linear algebra and calculus that sit beside this sheet.
+- `04-machine-learning`: regression and classification as prediction tools, where maximum likelihood becomes a loss function and bias–variance becomes overfitting.
+- `08-generative-ai-llms-rag-agents`: evaluation of language-model systems, which is hypothesis testing and confidence intervals again.

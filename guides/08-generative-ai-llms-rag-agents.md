@@ -1,15 +1,15 @@
-# 07. Generative AI in One Picture
+# 08. Generative AI in One Picture
 
-[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/vinit-dev-repo/ai-in-one-picture/blob/main/07-generative-ai-llms-rag-agents.ipynb)
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/vinit-dev-repo/ai-in-one-picture/blob/main/08-generative-ai-llms-rag-agents.ipynb)
 
-Notebook: [`07-generative-ai-llms-rag-agents.ipynb`](../07-generative-ai-llms-rag-agents.ipynb)
+Notebook: [`08-generative-ai-llms-rag-agents.ipynb`](../08-generative-ai-llms-rag-agents.ipynb)
 
 ## What this sheet is
 
 Large language models and how to build with them: next-token prediction, sampling, cost, prompting, hallucination and grounding, embeddings and vector search, RAG, hybrid search and reranking, retrieval metrics, tool use, agents, MCP, skills, context engineering, fine-tuning and LoRA, evaluation and safety.
 
 - **Story world:** GharTech, a home-appliance company. Seema runs support and wants an assistant called Sahayak.
-- **Before you start:** Sheet 06 helps; sheet 01 is enough to follow the code.
+- **Before you start:** Sheet 07 helps; sheet 01 is enough to follow the code.
 - **Size:** 14 sections, 12 runnable code cells, 7 diagrams, 10 named mistakes, 2 self-check questions.
 - **Good to know:** No API key is needed. A language model and an embedding model are replaced by small, clearly labelled stand-ins, while the chunking, retrieval, fusion, prompt building, tool loop, agent loop and evaluation code is the real logic. A real API call is shown for reading.
 
@@ -88,7 +88,7 @@ Each code cell is preceded by its steps in everyday language. The plans in this 
 
 ## Diagrams
 
-The diagrams are embedded in the notebook and also stored as SVG files in [`assets/07-generative-ai/`](../assets/07-generative-ai/).
+The diagrams are embedded in the notebook and also stored as SVG files in [`assets/08-generative-ai/`](../assets/08-generative-ai/).
 
 | File | Shows | Take-away |
 |---|---|---|

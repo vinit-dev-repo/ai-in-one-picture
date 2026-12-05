@@ -1,16 +1,16 @@
-# 06. Natural Language Processing in One Picture
+# 07. Natural Language Processing in One Picture
 
-[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/vinit-dev-repo/ai-in-one-picture/blob/main/06-natural-language-processing.ipynb)
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/vinit-dev-repo/ai-in-one-picture/blob/main/07-natural-language-processing.ipynb)
 
-Notebook: [`06-natural-language-processing.ipynb`](../06-natural-language-processing.ipynb)
+Notebook: [`07-natural-language-processing.ipynb`](../07-natural-language-processing.ipynb)
 
 ## What this sheet is
 
-Text from counting to attention: tokens, bag of words, TF-IDF, Naive Bayes, embeddings, edit distance, n-gram language models, RNNs, sequence-to-sequence, attention, the transformer, subword tokens and pretrained models.
+Text from counting to attention: tokens, bag of words, TF-IDF, Naive Bayes, embeddings, edit distance, n-gram language models, RNNs, sequence-to-sequence, attention, the transformer, subword tokens, pretrained models, and NER, POS tagging, parsing, ROUGE, negative sampling and LSH.
 
 - **Story world:** Chai Junction, Leela's online tea shop, drowning in reviews and search queries.
-- **Before you start:** Sheets 03 and 04.
-- **Size:** 10 sections, 10 runnable code cells, 6 diagrams, 7 named mistakes, 2 self-check questions.
+- **Before you start:** Sheets 04 and 05.
+- **Size:** 11 sections, 11 runnable code cells, 6 diagrams, 8 named mistakes, 3 self-check questions.
 - **Good to know:** Uses a made-up set of 20 reviews so every number can be checked by eye. Fine-tuning code with Hugging Face is shown for reading and is not executed.
 
 ## How it teaches
@@ -49,6 +49,7 @@ Each section opens with a request from Leela. The request is the reason the idea
 | 7 | "Translate reviews from Hindi." | Sequence-to-sequence, attention, beam search, BLEU |
 | 8 | "What is this transformer everyone uses?" | Self-attention and the transformer block |
 | 9 | "Do I have to train it myself?" | Subword tokens, BERT, GPT, T5, fine-tuning |
+| 10 | "Translate the agency's jargon." | NER, POS tags, parsing, ROUGE, negative sampling, LSH |
 
 ## Sections
 
@@ -61,7 +62,8 @@ Each section opens with a request from Leela. The request is the reason the idea
 7. Translation: sequence-to-sequence and attention
 8. The transformer
 9. Standing on pretrained models
-10. Quick reference
+10. The rest of the NLP toolbox
+11. Quick reference
 
 ## Plans before code
 
@@ -76,10 +78,11 @@ Each code cell is preceded by its steps in everyday language. The plans in this 
 - Attention as a function, then BLEU pieces
 - Self-attention over a whole sentence
 - Learn subword merges with byte-pair encoding
+- Clean, tag, summarise, score, hash
 
 ## Diagrams
 
-The diagrams are embedded in the notebook and also stored as SVG files in [`assets/06-nlp/`](../assets/06-nlp/).
+The diagrams are embedded in the notebook and also stored as SVG files in [`assets/07-nlp/`](../assets/07-nlp/).
 
 | File | Shows | Take-away |
 |---|---|---|
@@ -101,6 +104,7 @@ Each is introduced where it bites, and all are collected with their cures in the
 - The Bottleneck
 - Forgetting the Mask
 - The Mismatched Tokeniser
+- The Overlap Illusion
 
 ## How to study it
 

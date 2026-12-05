@@ -1,16 +1,16 @@
-# 05. Computer Vision in One Picture
+# 06. Computer Vision in One Picture
 
-[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/vinit-dev-repo/ai-in-one-picture/blob/main/05-computer-vision.ipynb)
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/vinit-dev-repo/ai-in-one-picture/blob/main/06-computer-vision.ipynb)
 
-Notebook: [`05-computer-vision.ipynb`](../05-computer-vision.ipynb)
+Notebook: [`06-computer-vision.ipynb`](../06-computer-vision.ipynb)
 
 ## What this sheet is
 
-How computers see: images as arrays, convolution, padding and pooling, CNNs, augmentation and transfer learning, the landmark architectures, detection, segmentation, embeddings, and vision transformers.
+How computers see: images as arrays, convolution, padding and pooling, CNNs, augmentation and transfer learning, the landmark architectures, detection, segmentation, embeddings, vision transformers, and the classic toolkit of colour spaces, thresholds, morphology, edges and affine transforms.
 
 - **Story world:** LeafLens, an app for Hari's plant nursery that has to recognise flowers, read price tags and find pots on a shelf.
-- **Before you start:** Sheet 04.
-- **Size:** 11 sections, 9 runnable code cells, 6 diagrams, 6 named mistakes, 3 self-check questions.
+- **Before you start:** Sheet 05.
+- **Size:** 12 sections, 10 runnable code cells, 6 diagrams, 7 named mistakes, 4 self-check questions.
 - **Good to know:** Runs on NumPy, SciPy and scikit-learn and a sample photo that ships with scikit-learn. CNN training code in PyTorch and Keras is shown for reading and is not executed.
 
 ## How it teaches
@@ -50,6 +50,7 @@ Each section opens with a request from Hari. The request is the reason the idea 
 | 8 | "Colour in exactly which pixels are leaf." | Segmentation |
 | 9 | "Is this the same plant as that one?" | Embeddings, Siamese networks, triplet loss |
 | 10 | "What is new?" | Vision transformers, CLIP, Segment Anything, generators |
+| 11 | "What does the script do before the network?" | Colour spaces, thresholds, morphology, Canny, affine, receptive field |
 
 ## Sections
 
@@ -63,7 +64,8 @@ Each section opens with a request from Hari. The request is the reason the idea 
 8. Segmentation, and the framework code
 9. Same or different? Embeddings
 10. What is new
-11. Quick reference
+11. The classic image toolkit
+12. Quick reference
 
 ## Plans before code
 
@@ -77,10 +79,11 @@ Each code cell is preceded by its steps in everyday language. The plans in this 
 - Measure overlap, then remove duplicate boxes
 - Triplet loss, then find the nearest neighbour
 - Cut the photo into patches the way a vision transformer does
+- Run the toolkit on the flower photo
 
 ## Diagrams
 
-The diagrams are embedded in the notebook and also stored as SVG files in [`assets/05-computer-vision/`](../assets/05-computer-vision/).
+The diagrams are embedded in the notebook and also stored as SVG files in [`assets/06-computer-vision/`](../assets/06-computer-vision/).
 
 | File | Shows | Take-away |
 |---|---|---|
@@ -101,6 +104,7 @@ Each is introduced where it bites, and all are collected with their cures in the
 - Counting the Wrong Weights
 - The Wrong Recipe
 - The Corner Mix-up
+- The Blue Leaf
 
 ## How to study it
 

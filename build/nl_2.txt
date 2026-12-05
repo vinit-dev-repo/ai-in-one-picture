@@ -292,7 +292,126 @@ print("words after merging:", [" ".join(w) for w in split])
 
 #%% md
 ---
-# 10. Quick reference
+# 10. The rest of the NLP toolbox
+
+> **Leela:** "The agency's proposal lists NER, POS tags, ROUGE and LSH. Translate, please."
+
+**In plain words.** These are the remaining standard pieces: ways of labelling words, ways of scoring generated text, and two tricks that make large vocabularies and large collections affordable.
+
+## Labelling the words in a sentence
+
+| Task | What it labels | "Chai Junction shipped Assam tea to Pune on Monday" |
+|---|---|---|
+| **Part-of-speech (POS) tagging** | the grammatical role of each word | *shipped* = verb, *tea* = noun, *to* = preposition |
+| **Named entity recognition (NER)** | spans that name real things, with a type | *Chai Junction* = organisation, *Pune* = place, *Monday* = date |
+| **Dependency parsing** | which word hangs off which, as a tree | *shipped* is the root; *tea* is its object; *Assam* modifies *tea* |
+
+All three are "one label per token" problems, solved today by a pretrained transformer with a small classifier on every token. With spaCy (shown for reading, not executed):
+
+```python
+import spacy
+nlp = spacy.load("en_core_web_sm")
+doc = nlp("Chai Junction shipped Assam tea to Pune on Monday")
+[(t.text, t.pos_, t.dep_, t.head.text) for t in doc]     # POS tag and dependency of every token
+[(e.text, e.label_) for e in doc.ents]                    # named entities
+```
+
+## More about tokens
+
+| Idea | Plain meaning |
+|---|---|
+| **Character-level tokens** | every letter is a token: no unknown words ever, but very long sequences |
+| **WordPiece** | BERT's subword scheme; like byte-pair encoding (section 9) but merges are chosen to raise the likelihood of the text. Pieces inside a word are marked `##`: *unbelievable* → `un ##believ ##able` |
+| **Regular-expression cleaning** | patterns that strip links, tags and repeated punctuation before counting words |
+| **Teacher forcing** | while training a decoder, feed it the *correct* previous word rather than its own guess, so one early slip does not ruin the rest of the sentence |
+| **Negative sampling** | word2vec's shortcut: instead of updating scores for all 10,000 words on every step, update the true neighbour and about 5 random "negative" words. By hand: 6 updates in place of 10,000 |
+
+## Summarising, and scoring a summary
+
+**Extractive** summarisation picks the most informative sentences as they stand. **Abstractive** summarisation writes new sentences, which is what sequence-to-sequence models and LLMs do.
+
+**ROUGE** scores a generated text by its word overlap with a human reference. Where BLEU asks "how much of the output is in the reference" (precision), ROUGE asks mainly "how much of the reference made it into the output" (recall).
+
+**By hand.** Reference: *the tea was fresh and smooth* (6 words). Summary: *the tea was smooth* (4 words).
+
+- **ROUGE-1** (single words): 4 words overlap. Recall 4 / 6 = 0.67, precision 4 / 4 = 1.0, F1 = **0.80**.
+- **ROUGE-2** (word pairs): reference pairs: the-tea, tea-was, was-fresh, fresh-and, and-smooth. The summary shares 2 (the-tea, tea-was). Recall 2 / 5 = **0.40**.
+- **ROUGE-L**: the longest sequence of words in the same order in both, not necessarily adjacent: *the tea was smooth*, length 4. Recall 4 / 6 = **0.67**.
+
+**BERTScore** replaces exact word matching with similarity between contextual embeddings, so *fresh* and *crisp* earn partial credit. Overlap metrics are cheap and blind to meaning; embedding metrics see meaning and cost a model run.
+
+## Finding similar texts fast: locality-sensitive hashing
+
+Comparing a query with every one of a million vectors is slow. **Locality-sensitive hashing (LSH)** draws a few random planes through the space and records, for each vector, which side of each plane it falls on: a short string of bits. Vectors pointing the same way mostly get the same bits, so you compare the query only with vectors in its own bucket. It is one of the ideas behind the approximate nearest-neighbour indexes that vector databases use.
+
+> **Named mistake: The Overlap Illusion.** Trusting ROUGE or BLEU as a measure of quality. *"The tea was not fresh"* overlaps heavily with *"the tea was fresh"* and means the opposite. Use overlap scores to track progress on a fixed test set, and read samples before believing them.
+
+#%% plan Clean, tag, summarise, score, hash
+1. Clean a messy review with three regular expressions.
+2. Tag entities with a tiny rule-based recogniser: a list of known names plus patterns.
+3. Build an extractive summary by scoring each sentence with TF-IDF.
+4. Write ROUGE-1, ROUGE-2 and ROUGE-L and check the hand numbers.
+5. Hash vectors with random planes and see that similar vectors share a bucket far more often.
+
+#%% code
+messy = "LOVED it!!! <b>Assam Gold</b> arrived in 2 days :) see https://chai.example/r/88 #fresh"
+clean = re.sub(r"https?://\S+|<[^>]+>|#\w+", " ", messy)               # links, tags, hashtags
+clean = re.sub(r"[^a-zA-Z0-9\s]", " ", clean)                          # punctuation and emoticons
+clean = re.sub(r"\s+", " ", clean).strip().lower()
+print("cleaned:", clean)
+
+known = {"chai junction": "ORG", "assam": "PLACE", "pune": "PLACE", "darjeeling": "PLACE"}
+def toy_ner(text):
+    found = [(m.group(), kind) for name, kind in known.items() for m in re.finditer(name, text, flags=re.I)]
+    found += [(m.group(), "DATE") for m in re.finditer(r"\b(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day\b", text)]
+    found += [(m.group(), "MONEY") for m in re.finditer(r"₹\s?\d+", text)]
+    return found
+print("entities:", toy_ner("Chai Junction shipped Assam tea to Pune on Monday for ₹450"))
+
+from sklearn.feature_extraction.text import TfidfVectorizer
+article = ["The Darjeeling first flush arrived this week.", "It is light, floral and best without milk.",
+           "Our packing team worked through the weekend.", "Orders placed today ship tomorrow.",
+           "The first flush is light and floral, and stocks of Darjeeling are limited."]
+scores = np.asarray(TfidfVectorizer(stop_words="english").fit_transform(article).sum(axis=1)).ravel()
+print("extractive summary:", article[int(scores.argmax())])
+
+def ngrams(words, n): return [tuple(words[i:i + n]) for i in range(len(words) - n + 1)]
+def rouge_n(ref, cand, n):
+    r, c = Counter(ngrams(ref.split(), n)), Counter(ngrams(cand.split(), n))
+    overlap = sum((r & c).values())
+    recall, precision = overlap / max(sum(r.values()), 1), overlap / max(sum(c.values()), 1)
+    return recall, precision, 2 * recall * precision / max(recall + precision, 1e-9)
+def lcs(a, b):
+    table = np.zeros((len(a) + 1, len(b) + 1), int)
+    for i, x in enumerate(a):
+        for j, y in enumerate(b):
+            table[i + 1, j + 1] = table[i, j] + 1 if x == y else max(table[i, j + 1], table[i + 1, j])
+    return int(table[-1, -1])
+
+ref, cand = "the tea was fresh and smooth", "the tea was smooth"
+r1, r2 = rouge_n(ref, cand, 1), rouge_n(ref, cand, 2)
+rl = lcs(ref.split(), cand.split()) / len(ref.split())
+print("ROUGE-1 recall, precision, F1:", [round(v, 2) for v in r1], "| ROUGE-2 recall:", round(r2[0], 2), "| ROUGE-L recall:", round(rl, 2))
+assert round(r1[2], 2) == 0.8 and round(r2[0], 2) == 0.4 and round(rl, 2) == 0.67
+
+planes = rng.normal(size=(8, 50))                                       # 8 random planes in a 50-number space
+bucket = lambda v: tuple((planes @ v > 0).astype(int))
+base = rng.normal(size=(2000, 50))
+near = base + 0.15 * rng.normal(size=base.shape)                        # a slightly changed copy of each vector
+other = rng.normal(size=base.shape)                                     # unrelated vectors
+same = lambda A, B: np.mean([bucket(a) == bucket(b) for a, b in zip(A, B)])
+print("share landing in the same bucket: near-duplicates", round(float(same(base, near)), 2), "| unrelated", round(float(same(base, other)), 3))
+
+#%% md
+**Read the output.** With 8 planes there are 256 buckets. Unrelated vectors share one about 1 time in 256; near-duplicates share one most of the time. A search now looks inside one bucket and skips the rest of the collection, at the price of occasionally missing a neighbour that fell just across a plane.
+
+<details><summary><b>Check yourself:</b> a summary copies the reference and then adds three paragraphs of padding. What happens to ROUGE recall and precision?</summary>
+
+Recall stays at 1.0, since every reference word is present. Precision collapses, because most of the summary's words are not in the reference. This is why the F1 form of ROUGE, or a length limit, is reported.
+</details>
+
+---
+# 11. Quick reference
 
 ## Every idea in one table
 
@@ -332,6 +451,7 @@ print("words after merging:", [" ".join(w) for w in split])
 | The Bottleneck | use attention instead of one fixed summary vector |
 | Forgetting the Mask | hide future tokens when training a next-token model |
 | The Mismatched Tokeniser | load tokeniser and model from the same name |
+| The Overlap Illusion | overlap scores track progress; read samples to judge quality |
 
 ## Final mastery check
 
@@ -354,4 +474,4 @@ print(w.round(2), out.round(1))      # weights [0.33 0.67], output 16.7
 The query now matches key 2, so the weights swap and the answer leans towards 20.
 </details>
 
-**Where next:** `07-generative-ai-llms-rag-agents` picks up from the decoder-only transformer and follows it to large language models, retrieval and agents.
+**Where next:** `08-generative-ai-llms-rag-agents` picks up from the decoder-only transformer and follows it to large language models, retrieval and agents.

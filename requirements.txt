@@ -4,5 +4,5 @@ scipy
 matplotlib
 scikit-learn
 jupyterlab
-# optional: section 8 of sheet 03 uses it if present
+# optional: section 8 of sheet 04 uses it if present
 # xgboost

@@ -20,6 +20,7 @@ Each idea is built the same way: **in plain words**, **by hand**, **the formula*
 | 8 | "Colour in exactly which pixels are leaf." | Segmentation |
 | 9 | "Is this the same plant as that one?" | Embeddings, Siamese networks, triplet loss |
 | 10 | "What is new?" | Vision transformers, CLIP, Segment Anything, generators |
+| 11 | "What does the script do before the network?" | Colour spaces, thresholds, morphology, Canny, affine, receptive field |
 
 #%% code
 # Setup: run this cell first.

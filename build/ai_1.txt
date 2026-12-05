@@ -18,6 +18,7 @@ Each idea is built the same way: **in plain words**, **by hand**, **the formula*
 | 6 | "Nobody can write a rule for every corridor." | Reinforcement learning: Q-learning |
 | 7 | "Find a good route order when there are too many to try." | Evolutionary and local search |
 | 8 | "Is it fair, safe and accountable?" | Responsible AI |
+| 9 | "What will the examiner ask?" | Logic, value iteration, policy gradients, MCTS, adversarial examples |
 
 #%% code
 # Setup: run this cell first.
@@ -77,11 +78,11 @@ Not all AI is machine learning. A route planner, a chess engine and a timetable 
 |---|---|---|
 | **Search and planning** | what sequence of steps reaches the goal? | sections 2 to 4 |
 | **Knowledge and reasoning** | what follows from what I know? | section 5 |
-| **Machine learning** | what pattern is in these examples? | `03-machine-learning` |
+| **Machine learning** | what pattern is in these examples? | `04-machine-learning` |
 | **Deep learning** | the same, for images, sound and language | `04` to `06` |
 | **Reinforcement learning** | what should I do to earn the most reward over time? | section 6, and `03` |
-| **Generative AI** | what new content fits this request? | `07-generative-ai-llms-rag-agents` |
-| **Robotics and perception** | how do I sense and act in the physical world? | `05-computer-vision` |
+| **Generative AI** | what new content fits this request? | `08-generative-ai-llms-rag-agents` |
+| **Robotics and perception** | how do I sense and act in the physical world? | `06-computer-vision` |
 
 **An agent** is anything that senses its surroundings and acts on them towards a goal. The words used throughout AI:
 
@@ -370,7 +371,7 @@ The term in brackets is the **temporal-difference error**: the gap between what 
 
 **Explore or exploit?** If Dabba always takes the move it currently thinks best, it never discovers better ones. With **ε-greedy**, it takes a random move a small share ε of the time, starting high and shrinking as it learns.
 
-`03-machine-learning` section 14 covers the same Bellman equation with a known model. Here the robot learns the values **from experience alone**.
+`04-machine-learning` section 14 covers the same Bellman equation with a known model. Here the robot learns the values **from experience alone**.
 
 #%% fig qlearn
 #%% md
@@ -535,7 +536,121 @@ print(f"overall accuracy: {overall:.1%} | group A: {correct['A'] / total['A']:.1
 
 #%% md
 ---
-# 9. Quick reference
+# 9. Six more ideas worth knowing
+
+> **Professor Iyer:** "A visiting examiner will ask about logic, value iteration, policy gradients and adversarial examples. Dabba should have an answer."
+
+**In plain words.** Each of these completes a section you have already done: logic underlies the rule engine of section 5, value iteration and policy gradients sit either side of Q-learning in section 6, Monte Carlo tree search extends minimax from section 3, and adversarial examples belong with responsible AI in section 8.
+
+## No free lunch
+
+Averaged over *every possible* problem, no learning or search method beats any other. A method wins only because it carries assumptions that match the problem at hand (nearby points have similar labels; good routes are near other good routes). Practical meaning: there is no best algorithm, only a best fit, so try several and compare on held-out data.
+
+## Logic: knowledge you can prove things from
+
+| Kind | What it can say | Example |
+|---|---|---|
+| **Propositional logic** | whole statements that are true or false, joined by *and* (∧), *or* (∨), *not* (¬), *implies* (→) | Raining → PathWet |
+| **First-order logic** | objects, properties and relations, with *for all* (∀) and *there exists* (∃) | ∀x Robot(x) → NeedsCharging(x) |
+
+A **truth table** lists every combination of true and false. A conclusion **follows** from some facts (is **entailed**) if it is true in every row where all the facts are true.
+
+**By hand.** Facts: "if it rains the path is wet" (R → W) and "it is raining" (R). Four rows for R, W. The implication R → W is false only when R is true and W is false. The only row where both facts hold is R = true, W = true, and W is true there. So "the path is wet" follows. This pattern is called *modus ponens*, and it is exactly the step the forward-chaining engine in section 5 repeats. First-order logic adds variables, so one rule covers every robot rather than needing a rule per robot.
+
+## Value iteration: planning when you know the map
+
+Q-learning learns by trying. If you already *know* the rules of the world (where each move leads and what it costs), you can compute the values directly by sweeping the **Bellman equation** over every state until nothing changes:
+
+$$V(s) \leftarrow \max_a \big[\, r(s, a) + \gamma\, V(s') \,\big]$$
+
+**By hand.** A corridor of five cells; the charging dock in the last cell is worth 10; every step costs 1; $\gamma = 0.9$. The cell next to the dock: −1 + 0.9 × 10 = **8**. The cell before that: −1 + 0.9 × 8 = **6.2**. Value flows backwards from the goal, one cell per sweep.
+
+## Exploring, and learning the policy directly
+
+**Epsilon-greedy** (used in section 6): with a small probability ε take a random action, otherwise take the best known one. Without the random part an agent never discovers anything better than its first lucky find.
+
+**Policy gradient (REINFORCE).** Q-learning learns values and derives a policy from them. A policy-gradient method skips the values: it keeps adjustable preferences for each action, samples an action, and then nudges the preference of the action it took *up* in proportion to the reward that followed. Actions followed by high reward become more likely. This is the family behind most modern robot-control and game-playing agents (usually as actor–critic methods such as PPO), and it handles continuous actions, which a Q-table cannot.
+
+**RLHF** (reinforcement learning from human feedback): people rank a language model's answers; a second model learns to predict those rankings; the language model is then tuned, with a policy-gradient method, to score well on that learned reward. It is how chat models are taught to be helpful rather than merely fluent. The agent pattern called **ReAct** (reason, act, observe, repeat) is worked through in the generative AI sheet.
+
+## Monte Carlo tree search: minimax when the tree is too big
+
+Minimax needs the whole game tree, and alpha-beta pruning only trims it. **MCTS** grows the tree where it looks promising, in four repeated moves: **select** a path down the tree, **expand** one new node, **simulate** a random game from there to the end, and **back up** the result along the path. Selection uses the **UCB1** score, which balances a move's win rate against how rarely it has been tried:
+
+$$\text{UCB1} = \frac{\text{wins}}{\text{visits}} + c\,\sqrt{\frac{\ln(\text{parent visits})}{\text{visits}}}$$
+
+**By hand.** Parent visited 20 times, $c = \sqrt{2}$. Move A: 7 wins in 12 visits → 0.583 + 1.414 × √(ln 20 / 12) = 0.583 + 0.707 = **1.29**. Move B: 5 wins in 8 visits → 0.625 + 1.414 × √(ln 20 / 8) = 0.625 + 0.865 = **1.49**. B is tried next: slightly better record, and less explored. MCTS with a neural network guiding selection is what AlphaGo used.
+
+## Adversarial examples: fooling a model on purpose
+
+A change to the input too small for a person to notice can flip a model's answer. The **fast gradient sign method (FGSM)** builds one in a single step: find which way each input value should move to *increase* the loss, and move every value a tiny amount $\varepsilon$ that way:
+
+$$x_{\text{adv}} = x + \varepsilon \cdot \text{sign}\big(\nabla_x\, \text{loss}\big)$$
+
+Defences include training on such examples (**adversarial training**) and checking inputs. For a campus robot, it is the reason a sticker on a sign must not be able to change what the sign means.
+
+**AI alignment** is the wider problem this belongs to: making sure a system pursues the goal you meant, not a loophole in the goal you wrote down.
+
+> **Named mistake: The Greedy Rut.** Always taking the action that currently looks best. The first route that works gets all the traffic and a better one is never found. Every learning agent needs deliberate exploration: epsilon-greedy, the UCB bonus, or sampling from a policy.
+
+#%% plan Prove, plan, learn and attack
+1. Build the truth table for the rain example and check that the conclusion holds wherever the facts do.
+2. Run value iteration on the five-cell corridor and check the hand values.
+3. Compute the two UCB1 scores.
+4. Train a policy-gradient agent to choose between two charging docks that pay off with different chances.
+5. Train a small classifier, then use FGSM to flip one of its predictions with a small change.
+
+#%% code
+from itertools import product
+
+rows = [(R, W) for R, W in product([True, False], repeat=2)]
+facts_hold = [((not R) or W) and R for R, W in rows]                 # (R -> W) and R
+print("rows where both facts hold:", [row for row, ok in zip(rows, facts_hold) if ok])
+print("'path is wet' follows:", all(W for (R, W), ok in zip(rows, facts_hold) if ok))
+
+V = np.zeros(5); V[4] = 10                                           # the dock's value is fixed at 10
+for sweep in range(10):
+    for s in range(4):
+        V[s] = max(-1 + 0.9 * V[s + 1], -1 + 0.9 * V[max(s - 1, 0)])     # step right or step left
+print("corridor values:", V.round(2))
+assert np.isclose(V[3], 8) and np.isclose(V[2], 6.2)
+
+ucb = lambda wins, visits, parent=20, c=np.sqrt(2): wins / visits + c * np.sqrt(np.log(parent) / visits)
+print("UCB1: move A", round(float(ucb(7, 12)), 2), "| move B", round(float(ucb(5, 8)), 2))
+
+pay = np.array([0.3, 0.7])                                           # dock 0 is free 30% of the time, dock 1 70%
+prefs = np.zeros(2)
+for episode in range(3000):
+    probs = np.exp(prefs) / np.exp(prefs).sum()
+    action = rng.choice(2, p=probs)
+    reward = float(rng.random() < pay[action])
+    grad = -probs; grad[action] += 1                                 # gradient of log-probability of the action taken
+    prefs += 0.05 * (reward - 0.5) * grad                            # push it up if reward beat a baseline of 0.5
+print("REINFORCE: probability of choosing the better dock:", round(float((np.exp(prefs) / np.exp(prefs).sum())[1]), 2))
+
+from sklearn.datasets import load_digits
+from sklearn.linear_model import LogisticRegression
+digits = load_digits(); keep = digits.target < 2                     # tell 0 from 1
+Xd, yd = digits.data[keep] / 16, digits.target[keep]
+clf = LogisticRegression(max_iter=1000).fit(Xd, yd)
+w_, b_ = clf.coef_[0], clf.intercept_[0]
+x0, y0 = Xd[0], yd[0]
+p0 = 1 / (1 + np.exp(-(w_ @ x0 + b_)))
+grad_x = (p0 - y0) * w_                                              # gradient of the loss with respect to the pixels
+for eps in (0.05, 0.1, 0.2, 0.3):
+    x_adv = np.clip(x0 + eps * np.sign(grad_x), 0, 1)
+    print(f"change per pixel {eps:.2f} of the brightness range: predicted {clf.predict([x_adv])[0]} (true label {y0})")
+
+#%% md
+**Read the output.** The classifier is right about the original image. As the per-pixel change grows, there is a point where its answer flips although every pixel has moved by only a fraction of the brightness range and a person would still read the same digit. A simple linear model is fooled by a larger nudge than a deep network needs; for large image models the change is typically invisible.
+
+<details><summary><b>Check yourself:</b> when would you use value iteration, and when Q-learning?</summary>
+
+Value iteration when you know the rules of the world (every move's outcome and cost) and the number of states is manageable: it plans without acting. Q-learning when you do not know the rules and must learn them by trying.
+</details>
+
+---
+# 10. Quick reference
 
 ## Every idea in one table
 
@@ -573,6 +688,7 @@ print(f"overall accuracy: {overall:.1%} | group A: {correct['A'] / total['A']:.1
 | The Optimistic-Looking Pessimist | a heuristic must never overestimate |
 | Rewarding the Wrong Thing | test what the agent actually does to earn its reward |
 | The Average That Hides | break every metric down by group |
+| The Greedy Rut | build in exploration: epsilon-greedy, a UCB bonus, or a sampled policy |
 
 ## Final mastery check
 

@@ -178,7 +178,7 @@ $$\mathbf{a}^{[l]} = g\left(\mathbf{W}^{[l]}\mathbf{a}^{[l-1]} + \mathbf{b}^{[l]
 
 #%% fig network
 #%% md
-Without activation functions, stacked layers collapse into one linear model, so the hidden activations are what make depth useful. Training uses **backpropagation**: the chain rule applied layer by layer to get every slope. The deep-learning cheat sheet (`04-deep-learning`) covers this in full.
+Without activation functions, stacked layers collapse into one linear model, so the hidden activations are what make depth useful. Training uses **backpropagation**: the chain rule applied layer by layer to get every slope. The deep-learning cheat sheet (`05-deep-learning`) covers this in full.
 
 #%% plan Line up the alternatives
 1. Put five kinds of model in a list.

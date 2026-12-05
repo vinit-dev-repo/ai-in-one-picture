@@ -32,6 +32,7 @@ Sections end with a **Check yourself** question. Try it before opening the answe
 | 13 | "Suggest dishes each person will like." | Recommender systems | Mixed |
 | 14 | "Teach the rider app to pick good routes." | Reinforcement learning | Reinforcement |
 | 15 | "Now put it in front of real customers." | Explaining, saving, monitoring, fairness | Practice |
+| 17 | "Should I care about SMOTE, AdaBoost and matrix factorisation?" | Three more tools | Practice |
 
 **One convention everywhere:** rows are examples (orders), columns are features. A data table `X` has shape `(m, n)`: `m` orders, `n` features.
 

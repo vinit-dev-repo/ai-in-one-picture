@@ -1,16 +1,16 @@
-# 08. Artificial Intelligence in One Picture
+# 09. Artificial Intelligence in One Picture
 
-[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/vinit-dev-repo/ai-in-one-picture/blob/main/08-ai-big-picture.ipynb)
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/vinit-dev-repo/ai-in-one-picture/blob/main/09-ai-big-picture.ipynb)
 
-Notebook: [`08-ai-big-picture.ipynb`](../08-ai-big-picture.ipynb)
+Notebook: [`09-ai-big-picture.ipynb`](../09-ai-big-picture.ipynb)
 
 ## What this sheet is
 
-The parts of AI that are not machine learning, and the questions around all of it: search and A*, minimax, constraint satisfaction, rules and knowledge, Q-learning, genetic algorithms, and responsible AI.
+The parts of AI that are not machine learning, and the questions around all of it: search and A*, minimax, constraint satisfaction, rules and knowledge, Q-learning, genetic algorithms, responsible AI, and logic, value iteration, policy gradients, Monte Carlo tree search and adversarial examples.
 
 - **Story world:** A college campus with a lunch-box delivery robot called Dabba, and Professor Iyer who wants it clever.
-- **Before you start:** Sheet 01. Reading it after 03 and 07 shows how the pieces connect.
-- **Size:** 9 sections, 8 runnable code cells, 4 diagrams, 3 named mistakes, 2 self-check questions.
+- **Before you start:** Sheet 01. Reading it after 04 and 08 shows how the pieces connect.
+- **Size:** 10 sections, 9 runnable code cells, 4 diagrams, 4 named mistakes, 3 self-check questions.
 - **Good to know:** Everything runs on NumPy. The robot's campus is a 7x10 grid used by three different sections.
 
 ## How it teaches
@@ -48,6 +48,7 @@ Each section opens with a request from Professor. The request is the reason the 
 | 6 | "Nobody can write a rule for every corridor." | Reinforcement learning: Q-learning |
 | 7 | "Find a good route order when there are too many to try." | Evolutionary and local search |
 | 8 | "Is it fair, safe and accountable?" | Responsible AI |
+| 9 | "What will the examiner ask?" | Logic, value iteration, policy gradients, MCTS, adversarial examples |
 
 ## Sections
 
@@ -59,7 +60,8 @@ Each section opens with a request from Professor. The request is the reason the 
 6. Learning from reward
 7. Too many options to try
 8. Responsible AI
-9. Quick reference
+9. Six more ideas worth knowing
+10. Quick reference
 
 ## Plans before code
 
@@ -72,10 +74,11 @@ Each code cell is preceded by its steps in everyday language. The plans in this 
 - Let the robot learn the campus by trial and error
 - Breed a short delivery round
 - Check a model's outcomes by group
+- Prove, plan, learn and attack
 
 ## Diagrams
 
-The diagrams are embedded in the notebook and also stored as SVG files in [`assets/08-ai/`](../assets/08-ai/).
+The diagrams are embedded in the notebook and also stored as SVG files in [`assets/09-ai/`](../assets/09-ai/).
 
 | File | Shows | Take-away |
 |---|---|---|
@@ -91,6 +94,7 @@ Each is introduced where it bites, and all are collected with their cures in the
 - The Optimistic-Looking Pessimist
 - Rewarding the Wrong Thing
 - The Average That Hides
+- The Greedy Rut
 
 ## How to study it
 

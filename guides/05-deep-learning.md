@@ -1,16 +1,16 @@
-# 04. Deep Learning in One Picture
+# 05. Deep Learning in One Picture
 
-[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/vinit-dev-repo/ai-in-one-picture/blob/main/04-deep-learning.ipynb)
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/vinit-dev-repo/ai-in-one-picture/blob/main/05-deep-learning.ipynb)
 
-Notebook: [`04-deep-learning.ipynb`](../04-deep-learning.ipynb)
+Notebook: [`05-deep-learning.ipynb`](../05-deep-learning.ipynb)
 
 ## What this sheet is
 
-Neural networks from one neuron to a trained digit reader: layers, activations, forward and backward propagation, optimisers, initialisation, regularisation, tuning, and the family of architectures.
+Neural networks from one neuron to a trained digit reader: layers, activations, forward and backward propagation, optimisers, initialisation, regularisation, tuning, the family of architectures, and warm-up schedules, 1D convolution, embeddings and VAEs.
 
 - **Story world:** A postal sorting office. Mr. Rao wants a machine that reads handwritten PIN digits.
-- **Before you start:** Sheets 01 to 03.
-- **Size:** 15 sections, 12 runnable code cells, 6 diagrams, 7 named mistakes, 2 self-check questions.
+- **Before you start:** Sheets 01, 02 and 04.
+- **Size:** 16 sections, 13 runnable code cells, 6 diagrams, 8 named mistakes, 3 self-check questions.
 - **Good to know:** The network is written from scratch in NumPy, including backpropagation with a gradient check, so nothing is hidden. PyTorch and Keras versions are shown for reading and are not executed.
 
 ## How it teaches
@@ -52,6 +52,7 @@ Each section opens with a request from Rao. The request is the reason the idea i
 | 10 | "What do we try next?" | Tuning and diagnosis |
 | 11 | "Is this the only kind of network?" | The family of architectures |
 | 12 | "Now use the real tools." | PyTorch and Keras |
+| 13 | "What are warm-up, Conv1D, embeddings and a VAE?" | A few more pieces |
 
 ## Sections
 
@@ -69,7 +70,8 @@ Each section opens with a request from Rao. The request is the reason the idea i
 10. What to try next
 11. The family of architectures
 12. The real tools
-13. Quick reference
+13. A few more pieces
+14. Quick reference
 
 ## Plans before code
 
@@ -86,10 +88,11 @@ Each code cell is preceded by its steps in everyday language. The plans in this 
 - See overfitting, then early stopping
 - Search the learning rate on a log scale
 - Final score on the test set
+- Four checks and one curve
 
 ## Diagrams
 
-The diagrams are embedded in the notebook and also stored as SVG files in [`assets/04-deep-learning/`](../assets/04-deep-learning/).
+The diagrams are embedded in the notebook and also stored as SVG files in [`assets/05-deep-learning/`](../assets/05-deep-learning/).
 
 | File | Shows | Take-away |
 |---|---|---|
@@ -111,6 +114,7 @@ Each is introduced where it bites, and all are collected with their cures in the
 - The Unshuffled Deck
 - The Symmetry Trap
 - Dropout at Exam Time
+- The Cold Start
 
 ## How to study it
 

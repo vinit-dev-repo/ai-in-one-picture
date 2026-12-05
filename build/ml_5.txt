@@ -161,7 +161,7 @@ print("most similar to chilli paneer:", dishes[int(np.argsort(distance)[1])])
 1. **Retrieval.** Quickly gather a few hundred plausible candidates: items similar to recent orders, top items in the user's city, and so on. Fast and generous.
 2. **Ranking.** Score just those candidates with the accurate model and show the top few.
 
-Item vectors can be computed in advance and searched with a **vector index**, the same tool that powers retrieval for language models (see `07-generative-ai-llms-rag-agents`).
+Item vectors can be computed in advance and searched with a **vector index**, the same tool that powers retrieval for language models (see `08-generative-ai-llms-rag-agents`).
 
 **Think about what you optimise.** A system tuned only for clicks or time spent can end up promoting whatever is most addictive or most profitable to the company. Decide what "good for the user" means and measure that, and tell users plainly how recommendations are chosen.
 
@@ -338,7 +338,7 @@ The fundamentals above are stable. The tools around them have moved. Checked aga
 | Hand-built features for text and images | Use **embeddings** from a pretrained model as features, then a simple classifier on top |
 | Train every model from scratch | **Foundation models** and transfer learning; for small tables, pretrained tabular models such as TabPFN are worth a try alongside boosted trees |
 | CPU only | Parts of scikit-learn accept GPU arrays through the experimental array API |
-| Classic ML or nothing | Large language models handle many text tasks with a prompt. Classic ML still wins on cost, speed and tabular data. See `07-generative-ai-llms-rag-agents` for LLMs, RAG and agents |
+| Classic ML or nothing | Large language models handle many text tasks with a prompt. Classic ML still wins on cost, speed and tabular data. See `08-generative-ai-llms-rag-agents` for LLMs, RAG and agents |
 
 #%% code
 # Column names survive the pipeline when you ask for pandas output.
@@ -348,7 +348,96 @@ print(named.fit_transform(X_train).head(3).round(2).to_string())
 
 #%% md
 ---
-# 17. Quick reference
+# 17. Three more tools
+
+> **Meera:** "A vendor's slide deck mentions SMOTE, AdaBoost and matrix factorisation. Should I care?"
+
+**In plain words.** Each is a variation on something you have already built: a way to handle rare classes, an older style of boosting, and the standard engine inside recommenders.
+
+## SMOTE: inventing extra examples of the rare class
+
+When late orders are 5% of the data, a model can score 95% by never predicting "late". Section 6 handled this with class weights and thresholds. **SMOTE** (Synthetic Minority Over-sampling Technique) instead *creates* new rare-class rows: pick a rare example, pick one of its nearest rare neighbours, and place a new point somewhere on the line between them.
+
+**By hand.** Two late orders: (2 km, 10 min prep) and (4 km, 14 min). A synthetic point a quarter of the way along: 2 + 0.25 × 2 = 2.5 km and 10 + 0.25 × 4 = 11 min, labelled "late".
+
+## AdaBoost: make the next model study the mistakes
+
+Section 8's gradient boosting fits each new tree to the *errors* of the team so far. **AdaBoost**, its ancestor, does it with **weights**: every example starts with equal weight; after each tiny tree (a **stump**), the examples it got wrong are given more weight so the next stump concentrates on them. Each stump gets a say $\alpha$ in the final vote that grows as its error shrinks.
+
+**By hand.** 10 examples, weight 0.1 each. A stump gets 3 wrong, so its weighted error is 0.3.
+
+- Its say: $\alpha = \tfrac{1}{2}\ln\frac{1 - 0.3}{0.3} = 0.424$
+- Wrong examples: weight × $e^{0.424}$ = 0.153. Right examples: weight × $e^{-0.424}$ = 0.065.
+- Rescale to add to 1: each wrong example now weighs **0.167**, each right one **0.071**. The 3 mistakes together carry half of all the weight.
+
+## Matrix factorisation: the engine of recommenders
+
+Section 13 learned a taste vector per customer and a feature vector per dish. Stack them and you have **matrix factorisation**: the big, mostly empty ratings table $R$ is approximated by the product of two thin tables, $R \approx U V^\top$, one row of $U$ per customer and one row of $V$ per dish. A missing rating is predicted by a dot product.
+
+**By hand.** A customer with taste [1, 0] ("likes spicy, indifferent to sweet") and a dish with features [5, 1]: predicted rating 1 × 5 + 0 × 1 = **5**.
+
+> **Named mistake: The Synthetic Leak.** Applying SMOTE (or any resampling) *before* splitting into train and test. Synthetic points built from a test row's neighbours end up in training, and the test score is inflated. Resample the training fold only.
+
+#%% plan Try all three
+1. Make a dataset where 5% of rows are positive; split it.
+2. Write SMOTE in a few lines and apply it to the training part only.
+3. Compare recall on the rare class: plain model, class weights, SMOTE.
+4. Reproduce the AdaBoost weight update by hand, then train scikit-learn's AdaBoost.
+5. Factorise a small ratings table that has gaps, and fill a gap.
+
+#%% code
+from sklearn.datasets import make_classification
+from sklearn.ensemble import AdaBoostClassifier
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import recall_score, precision_score
+from sklearn.model_selection import train_test_split
+from sklearn.neighbors import NearestNeighbors
+
+Xi, yi = make_classification(n_samples=4000, n_features=6, n_informative=4, weights=[0.95], random_state=0)
+Xi_tr, Xi_te, yi_tr, yi_te = train_test_split(Xi, yi, test_size=0.3, stratify=yi, random_state=0)
+
+def smote(X_min, n_new, k=5, seed=0):
+    g = np.random.default_rng(seed)
+    nbrs = NearestNeighbors(n_neighbors=k + 1).fit(X_min).kneighbors(X_min, return_distance=False)[:, 1:]
+    base = g.integers(0, len(X_min), n_new)                          # a rare example ...
+    mate = nbrs[base, g.integers(0, k, n_new)]                       # ... and one of its rare neighbours
+    return X_min[base] + g.random((n_new, 1)) * (X_min[mate] - X_min[base])   # a point on the line between
+
+rare = Xi_tr[yi_tr == 1]
+extra = smote(rare, n_new=(yi_tr == 0).sum() - len(rare))
+X_sm, y_sm = np.vstack([Xi_tr, extra]), np.r_[yi_tr, np.ones(len(extra), int)]
+for name, model, (Xf, yf) in (("plain", LogisticRegression(max_iter=1000), (Xi_tr, yi_tr)),
+                               ("class weights", LogisticRegression(max_iter=1000, class_weight="balanced"), (Xi_tr, yi_tr)),
+                               ("SMOTE", LogisticRegression(max_iter=1000), (X_sm, y_sm))):
+    pred = model.fit(Xf, yf).predict(Xi_te)
+    print(f"{name:<14} recall {recall_score(yi_te, pred):.2f} | precision {precision_score(yi_te, pred):.2f}")
+
+w = np.full(10, 0.1); wrong = np.array([1, 1, 1, 0, 0, 0, 0, 0, 0, 0], bool)
+err = w[wrong].sum(); alpha = 0.5 * np.log((1 - err) / err)
+w = w * np.exp(np.where(wrong, alpha, -alpha)); w = w / w.sum()
+print("AdaBoost by hand: alpha", round(float(alpha), 3), "| new weight of a mistake", round(float(w[0]), 3), "| of a correct one", round(float(w[-1]), 3))
+assert round(float(w[0]), 3) == 0.167 and round(float(w[-1]), 3) == 0.071
+ada = AdaBoostClassifier(n_estimators=100, random_state=0).fit(Xi_tr, yi_tr)
+print("AdaBoost with 100 stumps: test accuracy", round(ada.score(Xi_te, yi_te), 3))
+
+R = np.array([[5, 4, np.nan, 1], [4, np.nan, 1, 1], [1, 1, 5, 4], [np.nan, 1, 4, 5.0]])   # customers x dishes
+seen = ~np.isnan(R); g = np.random.default_rng(0)
+U, V = g.normal(0, 0.1, (4, 2)), g.normal(0, 0.1, (4, 2))
+for _ in range(3000):                                                # gradient descent on the seen cells only
+    E = np.where(seen, U @ V.T - np.nan_to_num(R), 0)
+    U, V = U - 0.02 * (E @ V + 0.02 * U), V - 0.02 * (E.T @ U + 0.02 * V)
+print("filled table:\n", (U @ V.T).round(1))
+
+#%% md
+**Read the output.** Class weights and SMOTE both trade precision for recall on the rare class and land close to each other; SMOTE is not magic, and reweighting is simpler. In the filled table, the first customer's missing rating for the third dish comes out low, in line with their dislike of the fourth dish, which the same customers rate alike.
+
+<details><summary><b>Check yourself:</b> AdaBoost's weak learner scores exactly 50% weighted error. What is its say α, and what does that mean?</summary>
+
+α = ½ ln(0.5 / 0.5) = 0. A stump no better than a coin toss gets no vote at all.
+</details>
+
+---
+# 18. Quick reference
 
 ## Which model first?
 
@@ -398,6 +487,7 @@ print(named.fit_transform(X_train).head(3).round(2).to_string())
 | The Bottomless Tree | Limit depth or leaf size; prefer an ensemble |
 | The Unlucky Start | Run K-means from several starts |
 | The Bent Bell | Check histograms; transform skewed features before Gaussian anomaly detection |
+| The Synthetic Leak | resample the training fold only, after splitting |
 
 ## Final mastery check
 
@@ -427,4 +517,4 @@ print("test F1:", f1_score(yl_test, winner.predict(X_test)))
 The point of the exercise is the discipline: both models are compared on cross-validation, and the test set is used once, for the winner only.
 </details>
 
-**Where next:** `02-maths-for-data-science` for the linear algebra, calculus and probability underneath; `04-deep-learning` for neural networks in depth; `07-generative-ai-llms-rag-agents` for LLMs, RAG and agents.
+**Where next:** `02-maths-for-data-science` for the linear algebra, calculus and probability underneath; `05-deep-learning` for neural networks in depth; `08-generative-ai-llms-rag-agents` for LLMs, RAG and agents.

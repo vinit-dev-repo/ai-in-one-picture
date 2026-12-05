@@ -276,7 +276,108 @@ show([square] + [patches[i].reshape(16, 16, 3) for i in (0, 97, 195)], ["224 x 2
 
 #%% md
 ---
-# 11. Quick reference
+# 11. The classic image toolkit
+
+> **Hari:** "Before the photo reaches your network, my nephew's script does a dozen things to it. What are they?"
+
+**In plain words.** Long before neural networks, image processing was a set of small, exact operations on the pixel grid. They are still what every pipeline does first (and what a library such as OpenCV provides), and several are the hand-made ancestors of what a CNN learns.
+
+| Operation | Plain meaning | Typical use |
+|---|---|---|
+| **Colour spaces** | the same pixel written in different coordinates. **RGB**: red, green, blue. **Greyscale**: brightness only. **HSV**: hue (which colour), saturation (how vivid), value (how bright) | pick out "anything green" by hue, whatever the lighting |
+| **Channel order** | libraries disagree: height × width × channels (NumPy, TensorFlow) or channels × height × width (PyTorch); RGB (most) or BGR (OpenCV) | the first bug in most pipelines |
+| **Resizing** | change the pixel count by **interpolation**: nearest neighbour (blocky, fast), bilinear (smooth), bicubic (sharper) | every network wants a fixed input size |
+| **Thresholding** | turn grey into black-and-white with a cut-off. **Otsu's method** picks the cut-off that best separates the two groups of brightness | separate a leaf from its background |
+| **Morphology** | grow or shrink white regions with a small stamp. **Erosion** shrinks, **dilation** grows. **Opening** (erode, then dilate) removes specks; **closing** (dilate, then erode) fills pinholes | clean up a mask |
+| **Canny edges** | blur, measure the gradient, keep only the ridge of each edge, then keep weak edge pixels only where they touch strong ones | thin, clean outlines |
+| **Contours** | trace the boundary of each white region | count the pots, measure a leaf |
+| **Affine transform** | any mix of shift, rotate, scale and shear; straight lines stay straight and parallel lines stay parallel | straighten a tilted price tag; augmentation |
+| **Receptive field** | how much of the input one output value can see | deciding how deep a CNN must be |
+
+**By hand: greyscale.** The eye is most sensitive to green, so the channels are weighted: 0.299 R + 0.587 G + 0.114 B. A pixel (200, 100, 50) becomes 59.8 + 58.7 + 5.7 = **124**.
+
+**By hand: erosion and dilation.** A row of pixels 0 1 1 1 0 and a stamp 3 wide. Erosion keeps a 1 only where the whole stamp fits on 1s: **0 0 1 0 0**. Dilation writes a 1 wherever the stamp touches any 1: **1 1 1 1 1**.
+
+**By hand: receptive field.** One 3 × 3 convolution sees 3 × 3 pixels. Stack a second and each of its inputs already saw 3 × 3, shifted by one: together **5 × 5**. A third makes **7 × 7**. Each stride-1 layer adds (kernel − 1); after a stride-2 layer, every later layer's addition is doubled. This is why two 3 × 3 layers can replace one 5 × 5 with fewer weights (18 against 25).
+
+**Also worth knowing by name.**
+
+| Name | What it is |
+|---|---|
+| **FCN** (fully convolutional network) | a CNN with no dense layers, so it outputs a label *map* rather than one label: the first modern segmentation network, and U-Net's ancestor |
+| **Mask R-CNN** | Faster R-CNN with an extra head that draws a pixel mask inside every detected box: **instance segmentation**, telling pot 1 from pot 2 |
+| **Neural style transfer** | optimise an image so that a CNN's deep features match one photo (content) while the correlations between its feature maps match another (style) |
+| **Albumentations** | a fast augmentation library that also transforms the boxes and masks along with the image |
+
+> **Named mistake: The Blue Leaf.** Loading an image with OpenCV (BGR) and showing or feeding it as RGB. Reds and blues swap, the picture looks plausible, and a pretrained network quietly gets worse. Convert once, at the point of loading, and check by displaying one image.
+
+#%% plan Run the toolkit on the flower photo
+1. Convert the photo to grey with the weighted formula, and to HSV; mask the pixels with a red hue.
+2. Check the erosion and dilation hand example.
+3. Write Otsu's method: try every cut-off and keep the one that best separates dark from bright.
+4. Clean the mask by opening, then find edges with a simplified Canny (gradient, then keep weak edges only if they touch strong ones).
+5. Resize two ways, rotate with an affine transform, and show the results.
+
+#%% code
+from matplotlib.colors import rgb_to_hsv
+
+rgb = photo.astype(float) / 255                                       # height x width x 3, values 0..1
+grey_w = rgb @ np.array([0.299, 0.587, 0.114])
+assert round(float(np.array([200, 100, 50]) @ np.array([0.299, 0.587, 0.114]))) == 124
+hsv = rgb_to_hsv(rgb)
+red_mask = ((hsv[..., 0] < 0.06) | (hsv[..., 0] > 0.94)) & (hsv[..., 1] > 0.5)
+print("layout: H x W x C =", rgb.shape, "| as PyTorch wants it: C x H x W =", rgb.transpose(2, 0, 1).shape, "| strongly red pixels:", f"{red_mask.mean():.0%}")
+
+row = np.array([0, 1, 1, 1, 0], bool)
+print("erosion", ndimage.binary_erosion(row, np.ones(3)).astype(int), "| dilation", ndimage.binary_dilation(row, np.ones(3)).astype(int))
+
+def otsu(img, bins=64):
+    hist, edges = np.histogram(img, bins=bins, range=(0, 1)); p = hist / hist.sum()
+    mids = (edges[:-1] + edges[1:]) / 2
+    best, cut = -1, 0.5
+    for k in range(1, bins):
+        w0, w1 = p[:k].sum(), p[k:].sum()
+        if w0 == 0 or w1 == 0: continue
+        m0, m1 = (p[:k] * mids[:k]).sum() / w0, (p[k:] * mids[k:]).sum() / w1
+        between = w0 * w1 * (m0 - m1) ** 2                              # how far apart the two groups sit
+        if between > best: best, cut = between, edges[k]
+    return cut
+
+cut = otsu(grey_w)
+mask = grey_w > cut
+opened = ndimage.binary_opening(mask, np.ones((7, 7)))
+print("Otsu cut-off:", round(float(cut), 2), "| separate white regions before opening:", ndimage.label(mask)[1], "| after:", ndimage.label(opened)[1])
+
+smooth = ndimage.gaussian_filter(grey_w, 2)
+strength = np.hypot(ndimage.sobel(smooth, 0), ndimage.sobel(smooth, 1))
+strong, weak = strength > 0.35, strength > 0.15
+labels, _ = ndimage.label(weak)
+edges = np.isin(labels, np.unique(labels[strong])) & weak               # weak edges survive only if joined to a strong one
+
+small_nearest = ndimage.zoom(grey_w, 0.08, order=0); small_smooth = ndimage.zoom(grey_w, 0.08, order=1)
+turned = ndimage.rotate(grey_w, 20, reshape=False, order=1)             # an affine transform
+
+fig, axes = plt.subplots(1, 6, figsize=(13, 2.6))
+for ax, im, title in zip(axes, [grey_w, red_mask, opened, edges, small_smooth, turned],
+                         ["weighted grey", "red by hue (HSV)", "Otsu mask, opened", "edges", f"resized to {small_smooth.shape}", "rotated 20°"]):
+    ax.imshow(im, cmap="gray"); ax.set_title(title, fontsize=9); ax.axis("off")
+plt.tight_layout(); plt.show()
+
+rf, jump = 1, 1
+for kernel, stride in [(3, 1), (3, 1), (3, 2), (3, 1)]:
+    rf += (kernel - 1) * jump; jump *= stride
+    print(f"after a {kernel}x{kernel} layer with stride {stride}: receptive field {rf} x {rf}")
+
+#%% md
+**Read the plot.** Selecting by hue picks out the deep-red inner petals with no learning at all: "red and vivid" is one narrow band of hue plus a saturation test, while in RGB it is a tangle of three numbers. The paler outer petals fall outside that band, which shows how literal such a rule is. Opening removes the small specks from the Otsu mask and leaves the large shapes.
+
+<details><summary><b>Check yourself:</b> a mask of a leaf has small black holes inside it. Opening or closing?</summary>
+
+Closing: dilate first to fill the holes, then erode to bring the outline back to size. Opening does the reverse and removes small white specks.
+</details>
+
+---
+# 12. Quick reference
 
 ## Every idea in one table
 
@@ -314,6 +415,7 @@ show([square] + [patches[i].reshape(16, 16, 3) for i in (0, 97, 195)], ["224 x 2
 | Counting the Wrong Weights | conv weights do not depend on image size |
 | The Wrong Recipe | use the pretrained model's own preprocessing |
 | The Corner Mix-up | confirm the box format and units |
+| The Blue Leaf | OpenCV loads BGR; convert to RGB once, at loading |
 
 ## Final mastery check
 
@@ -339,4 +441,4 @@ print(dice(a, b))                              # 2 * 4 / (8 + 8) = 0.5
 ```
 </details>
 
-**Where next:** `06-natural-language-processing` applies the same ideas to text, and builds the transformer that section 10 borrowed.
+**Where next:** `07-natural-language-processing` applies the same ideas to text, and builds the transformer that section 10 borrowed.

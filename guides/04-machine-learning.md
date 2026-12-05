@@ -1,16 +1,16 @@
-# 03. Machine Learning in One Picture
+# 04. Machine Learning in One Picture
 
-[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/vinit-dev-repo/ai-in-one-picture/blob/main/03-machine-learning.ipynb)
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/vinit-dev-repo/ai-in-one-picture/blob/main/04-machine-learning.ipynb)
 
-Notebook: [`03-machine-learning.ipynb`](../03-machine-learning.ipynb)
+Notebook: [`04-machine-learning.ipynb`](../04-machine-learning.ipynb)
 
 ## What this sheet is
 
-Classical machine learning end to end: preparing data, regression, classification, evaluation, diagnosis, trees and ensembles, clustering, PCA, anomaly detection, recommenders, reinforcement learning, and shipping a model.
+Classical machine learning end to end: preparing data, regression, classification, evaluation, diagnosis, trees and ensembles, clustering, PCA, anomaly detection, recommenders, reinforcement learning, shipping a model, and SMOTE, AdaBoost and matrix factorisation.
 
 - **Story world:** QuickBite, a food-delivery app. You are its first machine learning engineer and Meera is your manager.
-- **Before you start:** Sheets 01 and 02.
-- **Size:** 17 sections, 30 runnable code cells, 15 diagrams, 9 named mistakes, 18 self-check questions.
+- **Before you start:** Sheets 01 to 03.
+- **Size:** 18 sections, 31 runnable code cells, 15 diagrams, 10 named mistakes, 19 self-check questions.
 - **Good to know:** The longest sheet. One synthetic order book runs through every section. XGBoost is optional; the notebook runs without it.
 
 ## How it teaches
@@ -55,6 +55,7 @@ Each section opens with a request from Meera. The request is the reason the idea
 | 13 | "Suggest dishes each person will like." | Recommender systems |
 | 14 | "Teach the rider app to pick good routes." | Reinforcement learning |
 | 15 | "Now put it in front of real customers." | Explaining, saving, monitoring, fairness |
+| 17 | "Should I care about SMOTE, AdaBoost and matrix factorisation?" | Three more tools |
 
 ## Sections
 
@@ -74,7 +75,8 @@ Each section opens with a request from Meera. The request is the reason the idea
 14. Reinforcement learning
 15. Putting a model in front of customers
 16. What has changed since the classic courses
-17. Quick reference
+17. Three more tools
+18. Quick reference
 
 ## Plans before code
 
@@ -107,10 +109,11 @@ Each code cell is preceded by its steps in everyday language. The plans in this 
 - Learn tastes and dish features together
 - Work out the best move at every stop
 - Explain it, save it, set its threshold
+- Try all three
 
 ## Diagrams
 
-The diagrams are embedded in the notebook and also stored as SVG files in [`assets/03-machine-learning/`](../assets/03-machine-learning/).
+The diagrams are embedded in the notebook and also stored as SVG files in [`assets/04-machine-learning/`](../assets/04-machine-learning/).
 
 | File | Shows | Take-away |
 |---|---|---|
@@ -143,6 +146,7 @@ Each is introduced where it bites, and all are collected with their cures in the
 - The Bottomless Tree
 - The Unlucky Start
 - The Bent Bell
+- The Synthetic Leak
 
 ## How to study it
 

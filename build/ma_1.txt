@@ -20,6 +20,8 @@ Each idea is built the same way: **in plain words**, **by hand** with tiny numbe
 | 8 | "Will it be busy if it rains?" | Probability, conditional probability, Bayes | Probability |
 | 9 | "What should I expect to earn?" | Random variables, expectation, variance, distributions | Probability |
 | 10 | "Did the new recipe really sell more?" | Sampling, estimation, hypothesis tests | Statistics |
+| 11 | "The manual is full of new words." | SVD, rank, null space, positive definite, least squares | Linear algebra |
+| 12 | "How do you know it is the best?" | Hessian, convexity, Taylor series, integrals, Lagrange multipliers | Calculus |
 
 #%% code
 # Setup: run this cell first.

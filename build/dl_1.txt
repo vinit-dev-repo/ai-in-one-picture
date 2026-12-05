@@ -24,6 +24,7 @@ Each idea is built the same way: **in plain words**, **by hand**, **the formula*
 | 10 | "What do we try next?" | Tuning and diagnosis |
 | 11 | "Is this the only kind of network?" | The family of architectures |
 | 12 | "Now use the real tools." | PyTorch and Keras |
+| 13 | "What are warm-up, Conv1D, embeddings and a VAE?" | A few more pieces |
 
 #%% code
 # Setup: run this cell first.

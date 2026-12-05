@@ -19,6 +19,7 @@ Each idea is built the same way: **in plain words**, **by hand**, **the formula*
 | 7 | "Translate reviews from Hindi." | Sequence-to-sequence, attention, beam search, BLEU |
 | 8 | "What is this transformer everyone uses?" | Self-attention and the transformer block |
 | 9 | "Do I have to train it myself?" | Subword tokens, BERT, GPT, T5, fine-tuning |
+| 10 | "Translate the agency's jargon." | NER, POS tags, parsing, ROUGE, negative sampling, LSH |
 
 #%% code
 # Setup: run this cell first.
@@ -158,7 +159,7 @@ A positive score means happy.
 | **Naive Bayes** | tiny, instant, good with very little data | ignores word order and word interactions |
 | **Logistic regression on TF-IDF** | a strong, cheap default; weights are readable | still ignores order beyond n-grams |
 | **Fine-tuned transformer** (section 9) | understands order, negation, context | needs a GPU and more care |
-| **Prompting a large language model** | no training at all | cost per call; see `07-generative-ai-llms-rag-agents` |
+| **Prompting a large language model** | no training at all | cost per call; see `08-generative-ai-llms-rag-agents` |
 
 > **Named mistake: The Unseen Word Zero.** Without smoothing, one word that never appeared in a class gives probability zero and wipes out every other clue in the review. Always smooth.
 

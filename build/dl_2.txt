@@ -320,9 +320,9 @@ The network built here is a **multilayer perceptron (MLP)**: every neuron connec
 | Architecture | Built-in assumption | Typical data | Covered in |
 |---|---|---|---|
 | **MLP** | none | tables, small feature vectors | this sheet |
-| **CNN** (convolutional) | nearby pixels belong together; a pattern means the same wherever it appears | images, audio spectrograms | `05-computer-vision` |
-| **RNN, LSTM, GRU** (recurrent) | data arrives in order; carry a memory forward | time series, older language models | `06-natural-language-processing` |
-| **Transformer** | any element may need to look at any other (**attention**) | text, and now images, audio, video | `06` and `07-generative-ai-llms-rag-agents` |
+| **CNN** (convolutional) | nearby pixels belong together; a pattern means the same wherever it appears | images, audio spectrograms | `06-computer-vision` |
+| **RNN, LSTM, GRU** (recurrent) | data arrives in order; carry a memory forward | time series, older language models | `07-natural-language-processing` |
+| **Transformer** | any element may need to look at any other (**attention**) | text, and now images, audio, video | `06` and `08-generative-ai-llms-rag-agents` |
 | **Autoencoder** | squeeze the input through a narrow middle and rebuild it | compression, anomaly detection | — |
 | **GAN** | a generator and a critic train against each other | image generation (earlier generation of tools) | — |
 | **Diffusion model** | learn to remove noise step by step | today's image, audio and video generators | `07` |
@@ -395,7 +395,104 @@ print(f"test accuracy: our NumPy network {accuracy(adam_params, X_test, y_test):
 
 #%% md
 ---
-# 13. Quick reference
+# 13. A few more pieces
+
+> **Rao:** "The contractor's code has a warm-up, a Conv1D, an embedding and something called a VAE."
+
+**In plain words.** These are parts you will meet as soon as you read real training code. Each is small once you see what it does.
+
+| Piece | Plain meaning | Where it is used |
+|---|---|---|
+| **Warm-up** | start with a tiny learning rate and raise it over the first steps, so early wild gradients do no damage | transformers, large batches |
+| **Cosine decay** | after warm-up, lower the learning rate along a smooth half-wave down to near zero | most modern training runs |
+| **1D convolution** | slide a short filter along a sequence instead of across an image | audio, sensor readings, text |
+| **Embedding layer** | a table with one learned row per item; looking up row 7 is the whole operation | words, users, products |
+| **Autoencoder** | squeeze the input through a narrow middle and rebuild it; the middle is a compressed code | denoising, anomaly detection |
+| **VAE** (variational autoencoder) | an autoencoder whose middle is a *distribution*, so you can sample new examples from it | generation; the compressor inside image diffusion models |
+| **Multi-task learning** | one shared body with several output heads, trained on the sum of their losses | read the digit *and* tell whether it is handwritten |
+
+**By hand: warm-up and decay.** Peak rate 0.001, 100 warm-up steps, 1,000 steps in all. At step 50 the rate is half-way up: **0.0005**. At step 550, half-way through the decay, the cosine is at its mid-point: **0.0005** again. At step 1,000 it is 0.
+
+**By hand: 1D convolution.** Signal [1, 2, 3, 4, 5], filter [1, 0, −1]. First window: 1 × 1 + 2 × 0 + 3 × (−1) = −2. Every window gives −2: the filter measures the (constant) slope. Output: [−2, −2, −2].
+
+**By hand: embedding.** A table with rows for digits 0 to 9, each row 3 numbers. "Embed 7" returns row 7. Multiplying a one-hot vector by the table gives the same row, which is why an embedding is just a faster one-hot layer.
+
+**How a VAE works.** The encoder outputs two things per code dimension: a mean $\mu$ and a spread $\sigma$. The code is sampled as $z = \mu + \sigma \cdot \varepsilon$ with $\varepsilon$ drawn from $N(0, 1)$. Writing the randomness this way (the **reparameterisation trick**) keeps $\mu$ and $\sigma$ inside ordinary arithmetic, so gradients can flow to them. The loss has two parts:
+
+$$\text{loss} = \underbrace{\text{reconstruction error}}_{\text{rebuild the input}} + \underbrace{\tfrac{1}{2}\left(\mu^2 + \sigma^2 - \ln \sigma^2 - 1\right)}_{\text{KL: keep codes close to } N(0,1)}$$
+
+*By hand:* a code with $\mu = 0, \sigma = 1$ costs 0. One with $\mu = 1, \sigma = 1$ costs ½(1 + 1 − 0 − 1) = **0.5**. The second term stops the encoder from scattering codes anywhere it likes, which is what makes sampling from $N(0,1)$ afterwards produce sensible outputs.
+
+**Framework features worth knowing by name** (shown for reading, not executed):
+
+```python
+# TensorFlow: record operations, then ask for gradients (what PyTorch does with loss.backward())
+with tf.GradientTape() as tape:
+    loss = loss_fn(y, model(x, training=True))
+grads = tape.gradient(loss, model.trainable_variables)
+optimizer.apply_gradients(zip(grads, model.trainable_variables))
+
+# Keras Functional API: layers as functions, needed for several inputs or outputs (multi-task)
+inputs = keras.Input(shape=(64,))
+body = keras.layers.Dense(32, activation="relu")(inputs)
+digit = keras.layers.Dense(10, activation="softmax", name="digit")(body)
+style = keras.layers.Dense(1, activation="sigmoid", name="handwritten")(body)
+model = keras.Model(inputs, [digit, style])
+model.compile(optimizer="adam", loss={"digit": "sparse_categorical_crossentropy", "handwritten": "binary_crossentropy"})
+
+# Checkpoints and logs
+keras.callbacks.ModelCheckpoint("best.keras", save_best_only=True)   # keep the best weights so far
+keras.callbacks.TensorBoard("logs")                                   # curves in the browser: tensorboard --logdir logs
+torch.save({"model": model.state_dict(), "optim": optimizer.state_dict(), "epoch": epoch}, "ckpt.pt")
+```
+
+> **Named mistake: The Cold Start.** Launching a transformer or a large-batch run at the full learning rate from step 0. The first updates, computed from random weights, are huge and can wreck training before it begins. Warm up over the first few hundred to few thousand steps.
+
+#%% plan Four checks and one curve
+1. Write the warm-up-then-cosine schedule and check the three hand values.
+2. Slide the 1D filter over the signal and compare with NumPy's built-in.
+3. Show that an embedding lookup equals a one-hot vector times the table.
+4. Compute the VAE's KL term for the two hand cases and sample a code with the reparameterisation trick.
+5. Plot the schedule.
+
+#%% code
+def lr_at(step, peak=1e-3, warmup=100, total=1000):
+    if step < warmup:
+        return peak * step / warmup                                          # straight line up
+    return peak * 0.5 * (1 + np.cos(np.pi * (step - warmup) / (total - warmup)))   # half a cosine wave down
+
+print("rate at steps 50, 100, 550, 1000:", [round(float(lr_at(s)), 6) for s in (50, 100, 550, 1000)])
+assert np.isclose(lr_at(50), 0.0005) and np.isclose(lr_at(550), 0.0005)
+
+signal, filt = np.array([1, 2, 3, 4, 5.0]), np.array([1, 0, -1.0])
+by_loop = np.array([(signal[i:i + 3] * filt).sum() for i in range(3)])
+print("1D convolution:", by_loop, "| numpy:", np.correlate(signal, filt, mode="valid"))
+
+table = rng.normal(0, 1, (10, 3))                                            # one row of 3 numbers per digit
+one_hot = np.eye(10)[7]
+assert np.allclose(table[7], one_hot @ table)
+print("embedding of 7:", table[7].round(3), "= one-hot(7) @ table")
+
+kl_term = lambda mu, sigma: 0.5 * (mu**2 + sigma**2 - np.log(sigma**2) - 1)
+print("KL cost: mu 0, sigma 1 ->", kl_term(0.0, 1.0), "| mu 1, sigma 1 ->", kl_term(1.0, 1.0))
+mu, sigma = np.array([1.0, -0.5]), np.array([0.3, 0.8])
+codes = mu + sigma * rng.normal(0, 1, (50_000, 2))                           # z = mu + sigma * epsilon
+print("sampled codes: mean", codes.mean(axis=0).round(2), "| spread", codes.std(axis=0).round(2))
+
+steps = np.arange(0, 1001)
+fig, ax = plt.subplots(figsize=(6.4, 2.8))
+ax.plot(steps, [lr_at(s) for s in steps])
+ax.set(title="Learning rate: warm up, then glide down", xlabel="training step", ylabel="learning rate")
+plt.tight_layout(); plt.show()
+
+#%% md
+<details><summary><b>Check yourself:</b> why can a plain autoencoder not be used to generate new digits by feeding it random codes, while a VAE can?</summary>
+
+A plain autoencoder places codes wherever reconstruction is easiest, leaving gaps and no known shape; a random code probably lands somewhere the decoder never saw. The VAE's KL term pulls all codes towards N(0, 1), so a draw from N(0, 1) lands in territory the decoder was trained on.
+</details>
+
+---
+# 14. Quick reference
 
 ## Every idea in one table
 
@@ -425,6 +522,7 @@ print(f"test accuracy: our NumPy network {accuracy(adam_params, X_test, y_test):
 | The Unshuffled Deck | shuffle every epoch |
 | The Symmetry Trap | random weights, never all zeros |
 | Dropout at Exam Time | switch to evaluation mode before predicting |
+| The Cold Start | warm the learning rate up over the first steps |
 
 ## Final mastery check
 
@@ -452,4 +550,4 @@ def forward_dropout(params, X, training, keep=0.8, r=np.random.default_rng(0)):
 The backward pass must apply the same mask and the same division to `dZ1`.
 </details>
 
-**Where next:** `05-computer-vision` gives the network eyes; `06-natural-language-processing` gives it language.
+**Where next:** `06-computer-vision` gives the network eyes; `07-natural-language-processing` gives it language.

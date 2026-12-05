@@ -6,11 +6,11 @@ Notebook: [`02-maths-for-data-science.ipynb`](../02-maths-for-data-science.ipynb
 
 ## What this sheet is
 
-The linear algebra, calculus, probability and statistics that machine learning is written in, each tied to a question a stall owner would ask.
+The linear algebra and calculus that machine learning is written in, with a first pass over probability and statistics, each tied to a question a stall owner would ask. It runs from linear systems to SVD, and from derivatives to Hessians, Taylor series and Lagrange multipliers.
 
 - **Story world:** Ras Bar, Farid's juice stall. You become his numbers person.
 - **Before you start:** Sheet 01, and school arithmetic.
-- **Size:** 11 sections, 11 runnable code cells, 6 diagrams, 9 named mistakes, 4 self-check questions.
+- **Size:** 13 sections, 13 runnable code cells, 6 diagrams, 11 named mistakes, 6 self-check questions.
 - **Good to know:** Code checks each hand result with an assert, then repeats it with NumPy or SciPy.
 
 ## How it teaches
@@ -50,6 +50,8 @@ Each section opens with a request from Farid. The request is the reason the idea
 | 8 | "Will it be busy if it rains?" | Probability, conditional probability, Bayes |
 | 9 | "What should I expect to earn?" | Random variables, expectation, variance, distributions |
 | 10 | "Did the new recipe really sell more?" | Sampling, estimation, hypothesis tests |
+| 11 | "The manual is full of new words." | SVD, rank, null space, positive definite, least squares |
+| 12 | "How do you know it is the best?" | Hessian, convexity, Taylor series, integrals, Lagrange multipliers |
 
 ## Sections
 
@@ -63,7 +65,9 @@ Each section opens with a request from Farid. The request is the reason the idea
 8. Probability: reasoning about what might happen
 9. Random variables, expectation and distributions
 10. Statistics: learning from a sample
-11. Quick reference
+11. More tools for vectors and matrices
+12. More tools from calculus
+13. Quick reference
 
 ## Plans before code
 
@@ -79,6 +83,8 @@ Each code cell is preceded by its steps in everyday language. The plans in this 
 - Turn the two stories into arithmetic
 - Compute the summaries, then check them by simulation
 - Estimate, bracket and test
+- Check the vocabulary with numbers
+- Shape, totals and constraints
 
 ## Diagrams
 
@@ -106,6 +112,8 @@ Each is introduced where it bites, and all are collected with their cures in the
 - The Flipped Condition
 - Correlation Is Causation
 - The p-Value Promise
+- The Long Arrow
+- The Flat-Spot Fallacy
 
 ## How to study it
 

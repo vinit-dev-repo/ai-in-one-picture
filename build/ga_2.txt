@@ -601,4 +601,4 @@ def run_tool(call):
 The model may ask for the booking; only your code, after a person agrees, carries it out.
 </details>
 
-**Where next:** `08-ai-big-picture` steps back to the wider field: search, planning, learning from reward, and the questions of safety and ethics around all of it.
+**Where next:** `09-ai-big-picture` steps back to the wider field: search, planning, learning from reward, and the questions of safety and ethics around all of it.

@@ -65,7 +65,7 @@ print("ready")
 
 The pieces are **tokens**: common words are one token, rarer words are split into parts. As a rule of thumb for English, 1 token is about three-quarters of a word.
 
-Inside, it is the decoder-only transformer from `06-natural-language-processing`, made very large and trained on a very large amount of text. Nothing in it looks facts up. Everything it "knows" is stored in its weights as patterns of which text tends to follow which.
+Inside, it is the decoder-only transformer from `07-natural-language-processing`, made very large and trained on a very large amount of text. Nothing in it looks facts up. Everything it "knows" is stored in its weights as patterns of which text tends to follow which.
 
 **By hand.** The text so far is "The warranty period is two". The model gives a score to every token in its vocabulary. Suppose the top three are:
 

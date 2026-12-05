@@ -408,8 +408,105 @@ print("worst offender:", loans.loc[loans["fine"].idxmax(), "member"])
 
 `02-maths-for-data-science` picks up from here with what the arrays mean.
 
+#%% md
 ---
-# 13. Quick reference
+# 13. The rest of the toolbox
+
+> **Kamala:** "My nephew reads your code and keeps asking 'what is this symbol?'"
+
+**In plain words.** The earlier sections cover what you need every day. This section collects the smaller pieces of Python you will meet in other people's code, each with one line on what it is for.
+
+| Piece | What it is | Tiny example |
+|---|---|---|
+| `complex` | a number with a real and an imaginary part | `(3 + 4j).real` is 3.0; `abs(3 + 4j)` is 5.0 |
+| `bytes` | raw data as numbers 0 to 255; what files and networks really carry | `"चाय".encode("utf-8")` gives 9 bytes for 3 letters |
+| Walrus `:=` | give a value a name in the middle of an expression | `if (n := len(books)) > 3:` |
+| `filter` | keep the items for which a test is true | `filter(str.isdigit, ["7", "x"])` keeps `"7"` |
+| **Closure** | a function that remembers values from where it was made | a fine calculator that remembers the daily rate |
+| `super()` | call the parent class's version of a method | reuse `Book.__init__` inside `Comic.__init__` |
+| `@property` | a method you read like a plain attribute | `book.is_overdue` with no brackets |
+| `@classmethod` | a method that receives the class; used as an alternative constructor | `Book.from_csv("Malgudi Days,1943")` |
+| `@staticmethod` | a helper that lives in the class but needs neither object nor class | `Book.clean_title("  malgudi days ")` |
+| `__str__` | the friendly text `print` shows (`__repr__` is the precise one for developers) | `print(book)` shows `Malgudi Days (1943)` |
+| `re` | regular expressions: patterns for finding text | `re.findall(r"\d{4}", text)` finds every 4-digit run |
+| `async` / `await` | wait for many slow things at once without blocking | check three other branches for a book at the same time |
+
+**By hand: a closure.** `make_fine(2)` returns a function that charges ₹2 a day. Call it with 5 days late and it returns 10. The rate 2 is not passed in the second time; the inner function *remembered* it. That memory is the closure.
+
+> **Named mistake: The Blocking Wait.** Calling an ordinary slow function (`time.sleep`, a plain web request) inside `async` code. Everything else stops until it returns, and the point of `async` is lost. Inside `async` code, every wait must be an `await`.
+
+#%% plan Twelve small pieces, one cell
+1. Try the number, bytes and walrus pieces on library data.
+2. Build a fine calculator with a closure.
+3. Write a `Book` class with a property, a class method, a static method and `__str__`, and a `Comic` child that calls `super()`.
+4. Pull years out of a sentence with a regular expression.
+5. Ask three branches for a book at once with `asyncio` and time it.
+
+#%% code
+import re, asyncio, time
+
+print(abs(3 + 4j), "| bytes in 'चाय':", len("चाय".encode("utf-8")), "| filter:", list(filter(str.isdigit, ["7", "x", "42"])))
+titles = ["Malgudi Days", "Godan", "Train to Pakistan", "The Guide"]
+if (n := len(titles)) > 3:                       # name the length and test it in one line
+    print("a shelf of", n, "books")
+
+def make_fine(rate_per_day):
+    def fine(days_late):
+        return rate_per_day * days_late          # rate_per_day is remembered from the outer call
+    return fine
+weekday_fine = make_fine(2)
+assert weekday_fine(5) == 10
+
+class Book:
+    def __init__(self, title, year, days_out=0):
+        self.title, self.year, self.days_out = title, year, days_out
+    @property
+    def is_overdue(self):                        # read as book.is_overdue, no brackets
+        return self.days_out > 14
+    @classmethod
+    def from_csv(cls, line):                     # an alternative way to build a Book
+        title, year = line.split(",")
+        return cls(cls.clean_title(title), int(year))
+    @staticmethod
+    def clean_title(text):                       # a helper that needs no object
+        return text.strip().title()
+    def __str__(self):
+        return f"{self.title} ({self.year})"
+
+class Comic(Book):
+    def __init__(self, title, year, issue):
+        super().__init__(title, year)            # let the parent set title and year
+        self.issue = issue
+    def __str__(self):
+        return super().__str__() + f" #{self.issue}"
+
+b = Book.from_csv("  malgudi days ,1943"); b.days_out = 20
+print(b, "| overdue:", b.is_overdue, "|", Comic("Chacha Chaudhary", 1971, 12))
+
+print("years found:", re.findall(r"\b(?:18|19|20)\d{2}\b", "Godan (1936) and The Guide (1958), reprinted 2010."))
+
+async def ask_branch(name, seconds):
+    await asyncio.sleep(seconds)                 # stands in for a slow network call
+    return name
+
+async def ask_all():
+    return await asyncio.gather(ask_branch("Patna", 0.2), ask_branch("Gaya", 0.2), ask_branch("Ara", 0.2))
+
+start = time.perf_counter()
+# asyncio.run starts an event loop. A notebook already has one running, so run ours in a side thread;
+# in an ordinary script you would simply write: answers = asyncio.run(ask_all())
+from concurrent.futures import ThreadPoolExecutor
+answers = ThreadPoolExecutor(1).submit(lambda: asyncio.run(ask_all())).result()
+print("heard from", answers, "in about", round(time.perf_counter() - start, 1), "s, not 0.6 s")
+
+#%% md
+<details><summary><b>Check yourself:</b> when would you choose <code>@classmethod</code> over <code>@staticmethod</code>?</summary>
+
+When the method needs to create or refer to the class itself, as `from_csv` does when it calls `cls(...)`. A static method receives nothing automatically, so it suits pure helpers like `clean_title`.
+</details>
+
+---
+# 14. Quick reference
 
 ## Which tool for which job
 
@@ -444,6 +541,7 @@ print("worst offender:", loans.loc[loans["fine"].idxmax(), "member"])
 | The Used-Up Generator | a generator works once; make a list to reuse |
 | The Global Install | one environment per project |
 | The Hidden Loop | prefer whole-array and whole-column operations |
+| The Blocking Wait | inside `async` code every wait must be an `await` |
 
 ## Final mastery check
 

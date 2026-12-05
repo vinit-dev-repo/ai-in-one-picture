@@ -26,6 +26,7 @@
 | 10 | "Log every loan without rewriting every function." | Decorators and context managers |
 | 11 | "Someone else will maintain this." | Type hints, modules, environments |
 | 12 | "Give me totals by month." | First taste of NumPy and pandas |
+| 13 | "What is this symbol in other people's code?" | Properties, class methods, closures, regular expressions, async |
 
 #%% md
 ---

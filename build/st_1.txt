@@ -1,0 +1,365 @@
+#%% md
+# Statistics in One Picture
+## Probability, distributions, estimation, confidence and testing, learned in a sweet shop
+
+**The story.** Kiran owns **Mithai Ghar**, a sweet shop with a small kitchen behind it that packs 500-gram boxes. She has a notebook full of numbers and a head full of questions: are the boxes the right weight, is one cook careless, did the new packaging sell more? You are the person she asks.
+
+Probability starts from a world you know and asks what data to expect. Statistics starts from the data and asks what the world must be like. This sheet walks from the first to the second.
+
+Each idea is built the same way: **in plain words**, **by hand** with tiny numbers, **the formula**, **the plan**, then **code** that checks the hand result.
+
+### Kiran's questions (the map of this sheet)
+
+| # | Kiran asks | Idea it leads to | Part |
+|---|---|---|---|
+| 1 | "Describe this morning's boxes in two numbers." | Centre, spread, box plots | Describing data |
+| 2 | "What is the chance a piece has silver leaf?" | Sample space, events, rules of probability | Probability |
+| 3 | "How many different gift boxes can I offer?" | Product rule, permutations, combinations | Probability |
+| 4 | "A box is underweight. Which cook made it?" | Conditional probability, Bayes, independence | Probability |
+| 5 | "How many complaint calls should I expect?" | Random variables, pmf, cdf, expectation, variance | Random variables |
+| 6 | "How many bad boxes in a carton of ten?" | Bernoulli, binomial, geometric, negative binomial, Poisson | Distributions |
+| 7 | "How often is a box under 494 grams?" | Density, normal, standardising, exponential | Distributions |
+| 8 | "Do big orders pay by card?" | Joint, marginal, conditional, covariance, correlation | Two variables |
+| 9 | "I weighed 16 boxes. How far off can the average be?" | Sampling distributions, standard error, central limit theorem | Sampling |
+| 10 | "Give me your best single guess." | Estimators, bias, method of moments, maximum likelihood, MAP | Estimation |
+| 11 | "Now give me a range I can trust." | Confidence intervals: z, t, proportion, variance, bootstrap | Estimation |
+| 12 | "Is the machine really set to 500?" | Hypotheses, errors, power, p-values, one-sample tests | Testing |
+| 13 | "Did the new display sell more?" | Paired and two-sample tests, A/B tests, ANOVA, many tests | Testing |
+| 14 | "Do leaflets bring sales?" | Simple linear regression and its inference | Relationships |
+| 15 | "Do young and old customers choose differently?" | Chi-square tests | Relationships |
+| 16 | "How surprising is this, in one number?" | Entropy, KL divergence, mutual information | Information |
+
+Sections end with a **Check yourself** question. Try it before opening the answer.
+
+#%% code
+# Setup: run this cell first.
+import warnings
+from math import comb, factorial, perm, sqrt, exp, log2
+import numpy as np
+import matplotlib.pyplot as plt
+from scipy import stats
+
+warnings.filterwarnings("ignore")
+rng = np.random.default_rng(7)
+np.set_printoptions(precision=4, suppress=True)
+
+BLUE, ORANGE, AQUA, YELLOW = "#338ced", "#e76624", "#00a888", "#d28e05"
+GROUND, INK, MUTED, RULE = "#262626", "#ffffff", "#9e9e9e", "#434343"
+plt.rcParams.update({
+    "figure.figsize": (6.4, 3.8), "figure.dpi": 110,
+    "figure.facecolor": GROUND, "axes.facecolor": GROUND, "savefig.facecolor": GROUND,
+    "text.color": INK, "legend.labelcolor": "#efefef",
+    "axes.spines.top": False, "axes.spines.right": False,
+    "axes.edgecolor": MUTED, "axes.labelcolor": MUTED, "axes.titlecolor": INK,
+    "axes.titlesize": 11, "axes.titleweight": "bold", "axes.titlelocation": "left",
+    "xtick.color": MUTED, "ytick.color": MUTED,
+    "axes.grid": True, "axes.axisbelow": True, "grid.color": RULE, "grid.linewidth": 0.6,
+    "lines.linewidth": 1.8, "legend.frameon": False,
+})
+r = lambda v, k=4: round(float(v), k)        # print plain rounded numbers
+print("ready")
+
+#%% md
+---
+# 1. Describing data: centre and spread
+
+> **Kiran:** "Describe this morning's boxes in two numbers."
+
+**In plain words.** A list of numbers is hard to hold in your head. Two numbers do most of the work: where the middle is (**centre**) and how far the values stray from it (**spread**). The whole stock of boxes you care about is the **population**; the few you actually weighed are the **sample**. **Descriptive statistics** summarise the sample. **Inferential statistics**, from section 9 on, use the sample to say something about the population.
+
+A variable is **discrete** if you can list its possible values (number of boxes sold) and **continuous** if it can take any value in a range (weight in grams).
+
+**By hand.** Seven boxes weigh 498, 502, 500, 497, 503, 500 and 535 grams. One was clearly overfilled.
+
+| Measure | How | Result |
+|---|---|---|
+| **Mean** | add and divide: 3535 / 7 | 505 |
+| **Median** | sort, take the middle: 497, 498, 500, **500**, 502, 503, 535 | 500 |
+| **Trimmed mean** | drop the smallest and largest, average the rest: 2503 / 5 | 500.6 |
+| **Range** | largest − smallest: 535 − 497 | 38 |
+| **Variance** | squared distances from the mean, added, divided by n − 1: 1076 / 6 | 179.3 |
+| **Standard deviation** | square root of the variance | 13.4 |
+| **Fourth spread (IQR)** | upper fourth − lower fourth: 502.5 − 499 | 3.5 |
+
+The single overfilled box pulled the mean up by 5 grams and blew the standard deviation up to 13. The median and the fourth spread barely noticed it. Measures that shrug off extreme values are called **resistant**.
+
+**The formula.** For observations $x_1, \dots, x_n$:
+
+$$\bar{x} = \frac{1}{n}\sum x_i \qquad s^2 = \frac{\sum (x_i - \bar{x})^2}{n-1} = \frac{S_{xx}}{n-1} \qquad s = \sqrt{s^2}$$
+
+$\bar{x}$ is the sample mean, $s^2$ the sample variance, $s$ the sample standard deviation, and $S_{xx}$ is just a name for the sum of squared distances. A shortcut that avoids subtracting the mean every time: $S_{xx} = \sum x_i^2 - (\sum x_i)^2 / n$.
+
+**Why divide by n − 1.** The distances are measured from the sample's own mean, which sits closer to the sample than the true mean does, so the sum comes out a little small. Dividing by $n-1$ instead of $n$ corrects that. Section 10 shows it by experiment.
+
+**A box plot** draws five numbers: smallest, lower fourth, median, upper fourth, largest. The **lower fourth** is the median of the smaller half and the **upper fourth** the median of the larger half (when $n$ is odd the median belongs to both halves). A point more than 1.5 fourth spreads beyond a fourth is drawn separately as an **outlier**.
+
+#%% fig boxplot
+
+#%% md
+> **Named mistake: The Mean Machine.** Reporting only the mean when the data has a long tail or an outlier. One overfilled box moved Kiran's mean by 5 grams. For lopsided data (incomes, waiting times, order values) report the median, and always report a spread beside any centre.
+
+#%% plan Summarise seven boxes
+1. Put the seven weights in a list.
+2. Compute mean, median, trimmed mean, range, variance and standard deviation.
+3. Find the lower and upper fourths as medians of the two halves, and their gap.
+4. Flag any box more than 1.5 gaps outside the fourths.
+5. Check every number against the hand table.
+
+#%% code
+w = np.array([498, 502, 500, 497, 503, 500, 535])
+srt = np.sort(w)
+mean, median = w.mean(), np.median(w)
+trimmed = srt[1:-1].mean()                      # drop one from each end
+var, sd = w.var(ddof=1), w.std(ddof=1)          # ddof=1 means "divide by n - 1"
+half = len(w) // 2
+lower4, upper4 = np.median(srt[:half + 1]), np.median(srt[half:])   # n is odd: median sits in both halves
+fs = upper4 - lower4
+outliers = w[(w < lower4 - 1.5 * fs) | (w > upper4 + 1.5 * fs)]
+
+print("mean", r(mean), "| median", r(median), "| trimmed mean", r(trimmed))
+print("range", int(w.max() - w.min()), "| variance", r(var, 1), "| sd", r(sd, 1))
+print("fourths", r(lower4), r(upper4), "| fourth spread", r(fs), "| outliers", outliers.tolist())
+assert mean == 505 and median == 500 and round(trimmed, 1) == 500.6 and round(var, 1) == 179.3
+assert np.isclose(var * 6, (w**2).sum() - w.sum()**2 / 7)           # the shortcut formula agrees
+
+#%% md
+**Experiment.** Change 535 to 505 and predict which of the numbers above will move a lot and which hardly at all.
+
+<details><summary><b>Check yourself:</b> house prices in a city: would you report the mean or the median, and why?</summary>
+
+The median. A few very expensive houses pull the mean far above what a typical house costs, exactly as the overfilled box did. The median is resistant to them.
+</details>
+
+---
+# 2. Probability: putting a number on chance
+
+> **Kiran:** "What is the chance a piece has silver leaf?"
+
+**In plain words.** An **experiment** is anything whose result you cannot be sure of: picking a piece from a tray. The **sample space** $S$ is the list of everything that could happen. An **event** is any group of outcomes you care about. A **probability** is a number between 0 and 1 given to an event, saying how often it would happen in the long run.
+
+**By hand.** A tray holds 20 pieces. 8 are kaju katli (event $K$), 6 carry silver leaf (event $L$), and 3 are both. Every piece is equally likely to be picked, so a probability is a count divided by 20.
+
+| Question | Working | Answer |
+|---|---|---|
+| Kaju? | 8 / 20 | 0.40 |
+| Silver leaf? | 6 / 20 | 0.30 |
+| Both? | 3 / 20 | 0.15 |
+| Kaju **or** leaf? | 0.40 + 0.30 − 0.15 (the 3 "both" pieces were counted twice) | 0.55 |
+| Neither? | 1 − 0.55 | 0.45 |
+
+**The formula.** All of probability rests on three rules, the **axioms**:
+
+1. $0 \le P(A) \le 1$ for every event $A$.
+2. $P(S) = 1$: something in the list must happen.
+3. If events cannot happen together (they are **disjoint**), their probabilities add: $P(A_1 \cup A_2 \cup \dots) = \sum P(A_i)$.
+
+Everything else follows from these:
+
+| Rule | Formula | In words |
+|---|---|---|
+| Impossible event | $P(\varnothing) = 0$ | nothing happening has no chance |
+| Complement | $P(A') = 1 - P(A)$ | "not A" is whatever is left |
+| Addition | $P(A \cup B) = P(A) + P(B) - P(A \cap B)$ | add, then remove the overlap counted twice |
+| Addition, three events | $P(A)+P(B)+P(C) - P(A \cap B) - P(A \cap C) - P(B \cap C) + P(A \cap B \cap C)$ | remove the pair overlaps, put the triple back |
+| Equally likely outcomes | $P(A) = N(A)/N$ | count the favourable, divide by the total |
+
+$\cup$ reads "or", $\cap$ reads "and", $A'$ reads "not A".
+
+#%% plan Check the tray by counting and by simulation
+1. Build the tray: mark each of 20 pieces as kaju or not, leaf or not.
+2. Compute each probability by counting pieces.
+3. Check the addition rule and the complement rule.
+4. Pick a piece 100,000 times at random and see that the long-run fraction agrees.
+
+#%% code
+kaju = np.array([1] * 8 + [0] * 12, dtype=bool)
+leaf = np.array([1, 1, 1] + [0] * 5 + [1, 1, 1] + [0] * 9, dtype=bool)   # 3 of the kaju pieces, 3 others
+P = lambda event: event.mean()                                           # equally likely: count / total
+
+print("P(K)", P(kaju), "| P(L)", P(leaf), "| P(K and L)", P(kaju & leaf))
+print("P(K or L)", P(kaju | leaf), "| by the addition rule", r(P(kaju) + P(leaf) - P(kaju & leaf)))
+print("P(neither)", P(~(kaju | leaf)))
+assert np.isclose(P(kaju | leaf), 0.55) and np.isclose(P(~(kaju | leaf)), 0.45)
+
+picks = rng.integers(0, 20, 100_000)
+print("long-run fraction with K or L:", r((kaju | leaf)[picks].mean(), 3))
+
+#%% md
+> **Named mistake: The Double Count.** Adding $P(A) + P(B)$ for events that can happen together. Kaju (0.40) plus leaf (0.30) is not 0.70, because three pieces are both. Add only when the events are disjoint; otherwise subtract the overlap.
+
+---
+# 3. Counting without listing
+
+> **Kiran:** "How many different gift boxes can I offer?"
+
+**In plain words.** With equally likely outcomes, probability is counting. Three counting tools cover almost every case, and the only question to ask is **does order matter?**
+
+**By hand.**
+
+| Tool | Kiran's case | Working | Count |
+|---|---|---|---|
+| **Product rule** | 3 box sizes, 4 ribbons, 2 cards | 3 × 4 × 2 | 24 |
+| **Permutations** (order matters) | place 3 of 5 sweets in a row in the window | 5 × 4 × 3 | 60 |
+| **Combinations** (order ignored) | choose 3 of 5 sweets for a box | 60 / (3 × 2 × 1) | 10 |
+
+The window display treats *laddu, barfi, peda* and *peda, barfi, laddu* as different. The box does not. Each box of 3 can be lined up in 3! = 6 ways, so there are 6 times fewer boxes than displays.
+
+**The formula.** Choosing $k$ things from $n$:
+
+$$P_{k,n} = \frac{n!}{(n-k)!} \qquad \binom{n}{k} = \frac{P_{k,n}}{k!} = \frac{n!}{k!\,(n-k)!}$$
+
+$n!$ ("n factorial") is $n \times (n-1) \times \dots \times 1$. $\binom{n}{k}$ reads "n choose k".
+
+#%% plan Count three ways
+1. Multiply the choices for the product rule.
+2. Use `perm` for ordered choices and `comb` for unordered ones.
+3. List every 3-sweet box to confirm there really are 10.
+4. Use counting for a probability: all 3 chosen sweets come from the 3 milk-based ones.
+
+#%% code
+from itertools import combinations, permutations
+sweets = ["laddu", "barfi", "peda", "jalebi", "halwa"]
+
+print("gift boxes:", 3 * 4 * 2)
+print("window rows:", perm(5, 3), "| listed:", len(list(permutations(sweets, 3))))
+print("boxes of three:", comb(5, 3), "| listed:", len(list(combinations(sweets, 3))))
+assert perm(5, 3) == 60 and comb(5, 3) == 10 and perm(5, 3) == comb(5, 3) * factorial(3)
+
+# barfi, peda, halwa are milk-based. Chance a random box of three is all milk-based:
+print("P(all three milk-based) =", comb(3, 3), "/", comb(5, 3), "=", comb(3, 3) / comb(5, 3))
+
+#%% md
+<details><summary><b>Check yourself:</b> a 4-digit PIN with no repeated digit. Permutation or combination, and how many?</summary>
+
+Order matters (1234 is not 4321), so it is a permutation: 10 × 9 × 8 × 7 = 5,040.
+</details>
+
+---
+# 4. Conditional probability and Bayes
+
+> **Kiran:** "A box is underweight. Which cook made it?"
+
+**In plain words.** New information shrinks the world you are looking at. **Conditional probability** $P(A \mid B)$ is the chance of $A$ once you know $B$ happened: you throw away every outcome where $B$ did not happen and look only at what is left.
+
+**By hand, part 1.** Back to the tray. Among the 8 kaju pieces, 3 have silver leaf. So $P(L \mid K) = 3/8 = 0.375$. Without knowing the piece is kaju, the chance was 0.30. Knowing "kaju" changed the chance of "leaf", so the two events are **dependent**.
+
+**By hand, part 2.** Two cooks pack boxes. Asha packs 60% of them and 2% of hers are underweight. Bala packs 40% and 5% of his are underweight. Think of 1,000 boxes:
+
+| | Boxes | Underweight |
+|---|---|---|
+| Asha | 600 | 2% of 600 = 12 |
+| Bala | 400 | 5% of 400 = 20 |
+| Total | 1,000 | 32 |
+
+Chance a box is underweight: 32 / 1,000 = **0.032**. Given a box *is* underweight, chance Bala packed it: 20 / 32 = **0.625**. Bala packs fewer boxes but is behind most of the bad ones.
+
+**The formula.**
+
+| Name | Formula | Used above for |
+|---|---|---|
+| Conditional probability | $P(A \mid B) = \dfrac{P(A \cap B)}{P(B)}$ | 0.15 / 0.40 = 0.375 |
+| Multiplication rule | $P(A \cap B) = P(A \mid B)\,P(B)$ | 0.05 × 0.40 = 0.020 |
+| Law of total probability | $P(B) = \sum_i P(B \mid A_i)\,P(A_i)$ | 0.02 × 0.6 + 0.05 × 0.4 = 0.032 |
+| **Bayes' theorem** | $P(A_j \mid B) = \dfrac{P(B \mid A_j)\,P(A_j)}{\sum_i P(B \mid A_i)\,P(A_i)}$ | 0.020 / 0.032 = 0.625 |
+| Independence | $P(A \mid B) = P(A)$, the same as $P(A \cap B) = P(A)\,P(B)$ | fails for kaju and leaf |
+
+In the total-probability rule the events $A_1, \dots, A_k$ must be disjoint and cover everything (here: Asha or Bala, never both, never neither). Bayes' theorem turns $P(\text{underweight} \mid \text{cook})$, which Kiran knows, into $P(\text{cook} \mid \text{underweight})$, which she wants. $P(A_j)$ is the **prior** (before seeing the box) and $P(A_j \mid B)$ the **posterior** (after).
+
+> **Named mistake: The Flipped Condition.** Reading $P(A \mid B)$ as if it were $P(B \mid A)$. "5% of Bala's boxes are underweight" is not "5% of underweight boxes are Bala's"; the second number is 62.5%. Always say out loud which group you are standing inside.
+
+#%% plan Find the cook
+1. Store each cook's share of the boxes and each cook's underweight rate.
+2. Multiply and add to get the overall underweight rate (total probability).
+3. Divide Bala's part by the total to get the chance it was Bala (Bayes).
+4. Simulate 200,000 boxes and count, to see the same two numbers appear.
+5. Check independence of kaju and leaf by comparing P(L | K) with P(L).
+
+#%% code
+share = {"Asha": 0.6, "Bala": 0.4}
+under = {"Asha": 0.02, "Bala": 0.05}
+p_under = sum(share[c] * under[c] for c in share)
+p_bala_given_under = share["Bala"] * under["Bala"] / p_under
+print("P(underweight) =", r(p_under), "| P(Bala | underweight) =", r(p_bala_given_under))
+assert np.isclose(p_under, 0.032) and np.isclose(p_bala_given_under, 0.625)
+
+cook_is_bala = rng.random(200_000) < 0.4
+is_under = rng.random(200_000) < np.where(cook_is_bala, 0.05, 0.02)
+print("simulated:", r(is_under.mean(), 3), "and", r(cook_is_bala[is_under].mean(), 3))
+
+p_leaf_given_kaju = (kaju & leaf).mean() / kaju.mean()
+print("P(L | K) =", r(p_leaf_given_kaju), "vs P(L) =", leaf.mean(), "-> independent?", bool(np.isclose(p_leaf_given_kaju, leaf.mean())))
+
+#%% md
+<details><summary><b>Check yourself:</b> Kiran retrains Bala and his underweight rate drops to 2%. What is P(Bala | underweight) now, without calculating?</summary>
+
+0.4. When both cooks have the same rate, an underweight box says nothing about who packed it, so the posterior equals the prior. That is exactly what independence means.
+</details>
+
+---
+# 5. Random variables: turning outcomes into numbers
+
+> **Kiran:** "How many complaint calls should I expect?"
+
+**In plain words.** A **random variable** is a number that depends on chance: the number of complaint calls tomorrow. It is written with a capital letter, $X$; a value it actually took is written small, $x$. Its **distribution** says how the total probability of 1 is shared out among its possible values.
+
+For a discrete variable that sharing-out is a table called the **probability mass function (pmf)**, $p(x) = P(X = x)$. Every entry is at least 0 and they add to 1. The running total of the pmf is the **cumulative distribution function (cdf)**, $F(x) = P(X \le x)$.
+
+**By hand.** From her notebook Kiran reckons the number of complaint calls in a day is:
+
+| Calls $x$ | 0 | 1 | 2 | 3 |
+|---|---|---|---|---|
+| pmf $p(x)$ | 0.4 | 0.3 | 0.2 | 0.1 |
+| cdf $F(x)$ | 0.4 | 0.7 | 0.9 | 1.0 |
+
+- **Expected value** (long-run average): 0 × 0.4 + 1 × 0.3 + 2 × 0.2 + 3 × 0.1 = **1.0** call a day.
+- **Variance**: first the average of the squares, 0 × 0.4 + 1 × 0.3 + 4 × 0.2 + 9 × 0.1 = 2.0, then subtract the mean squared: 2.0 − 1.0² = **1.0**. Standard deviation: **1.0**.
+- **A range from the cdf**: P(1 ≤ X ≤ 2) = F(2) − F(0) = 0.9 − 0.4 = **0.5**. Subtract the cdf just *below* the lower end, so that the lower end itself stays in.
+- **A function of X**: each call costs ₹50 to handle, plus ₹20 a day for the phone line, so the cost is $50X + 20$. Expected cost: 50 × 1.0 + 20 = **₹70**. Standard deviation: 50 × 1.0 = **₹50**. The fixed ₹20 shifts the cost and does not spread it.
+
+**The formula.**
+
+| Name | Formula | In words |
+|---|---|---|
+| Expected value | $E(X) = \mu = \sum x \, p(x)$ | each value weighted by its chance |
+| Expected value of a function | $E[h(X)] = \sum h(x)\, p(x)$ | weight $h(x)$ instead of $x$ |
+| Variance | $V(X) = \sigma^2 = \sum (x-\mu)^2 p(x) = E(X^2) - [E(X)]^2$ | average squared distance from the mean |
+| Linear change | $E(aX+b) = aE(X) + b$, $\quad V(aX+b) = a^2 V(X)$, $\quad \sigma_{aX+b} = \lvert a \rvert \sigma_X$ | scaling scales, shifting only moves the centre |
+| Ranges from the cdf | $P(a \le X \le b) = F(b) - F(a^-)$, $\quad P(a < X \le b) = F(b) - F(a)$ | $a^-$ is the largest possible value below $a$ |
+
+For a discrete variable the cdf is a staircase: flat between possible values, jumping by $p(x)$ at each one.
+
+A number that fixes which distribution you are talking about is called a **parameter**, and all the distributions you get by changing it form a **family**. Sections 6 and 7 meet the families everyone uses. One warning: for some distributions with a very **heavy tail** the average of more and more observations never settles down, so $E(X)$ does not exist and conclusions about "the mean" are not possible.
+
+#%% plan Mean, variance and the staircase
+1. Store the values and their probabilities.
+2. Compute the expected value, the variance two ways, and the standard deviation.
+3. Build the cdf as a running total and read off P(1 ≤ X ≤ 2).
+4. Apply the linear-change rules to the cost 50X + 20 and check them directly.
+5. Draw the pmf as bars and the cdf as a staircase.
+
+#%% code
+x = np.array([0, 1, 2, 3]); p = np.array([0.4, 0.3, 0.2, 0.1])
+mu = (x * p).sum()
+var_def = ((x - mu) ** 2 * p).sum()               # the definition
+var_short = (x**2 * p).sum() - mu**2              # the shortcut
+F = p.cumsum()
+print("E(X)", r(mu), "| V(X)", r(var_def), "and", r(var_short), "| sd", r(sqrt(var_def)))
+print("cdf", F, "| P(1 <= X <= 2) =", r(F[2] - F[0]))
+
+cost = 50 * x + 20
+e_cost, sd_cost = (cost * p).sum(), sqrt(((cost - (cost * p).sum()) ** 2 * p).sum())
+print("cost: mean", r(e_cost), "sd", r(sd_cost), "| by the rules:", 50 * mu + 20, "and", 50 * sqrt(var_def))
+assert np.isclose(mu, 1) and np.isclose(var_def, 1) and np.isclose(e_cost, 70) and np.isclose(sd_cost, 50)
+
+fig, (a1, a2) = plt.subplots(1, 2, figsize=(9.6, 3.2))
+a1.bar(x, p, width=0.5, color=BLUE); a1.set(title="pmf: chance of each number of calls", xlabel="calls in a day", xticks=x)
+a2.step(np.r_[-1, x, 4], np.r_[0, F, 1], where="post", color=AQUA); a2.set(title="cdf: chance of at most that many", xlabel="calls in a day", xticks=x, ylim=(0, 1.05))
+plt.tight_layout(); plt.show()
+
+#%% md
+**Read the plot.** Each step in the right panel is as tall as the bar above the same number in the left panel. The cdf reaches 0.9 at 2 calls: nine days in ten have two calls or fewer.
+
+<details><summary><b>Check yourself:</b> Kiran doubles the handling cost to ₹100 a call. What happens to the expected cost and to its standard deviation?</summary>
+
+Expected cost becomes 100 × 1 + 20 = ₹120. The standard deviation doubles to ₹100, because the multiplier scales the spread and the fixed ₹20 has no effect on it.
+</details>

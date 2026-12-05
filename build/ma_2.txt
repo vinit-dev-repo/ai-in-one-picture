@@ -319,7 +319,153 @@ print(f"observed difference {new.mean() - old.mean():.1f} glasses | p-value {p_v
 
 #%% md
 ---
-# 11. Quick reference
+# 11. More tools for vectors and matrices
+
+> **Farid:** "The supplier's software manual is full of words I have not seen."
+
+**In plain words.** Sections 1 to 5 built the core. These are the remaining terms you will meet in documentation and papers, each tied to something already done at the stall.
+
+| Term | Plain meaning | Tiny example |
+|---|---|---|
+| **Scalar, vector, matrix, tensor** | a number; a list of numbers; a table; a stack of tables (any number of axes) | price; one order; a day's orders; a week of days |
+| **Identity matrix** $I$ | the "do nothing" matrix: 1s on the diagonal | $I\mathbf{x} = \mathbf{x}$ |
+| **Diagonal matrix** | numbers only on the diagonal; scales each axis separately | double mango quantities, leave lime alone |
+| **Symmetric matrix** | equal to its own transpose | every covariance matrix |
+| **Unit vector** | a vector scaled to length 1; pure direction | [3, 4] / 5 = [0.6, 0.8] |
+| **Orthogonal** | at right angles: dot product 0. An **orthogonal matrix** has unit-length, mutually orthogonal columns, so $Q^\top Q = I$ | a rotation |
+| **Cross product** | for two 3-D vectors, a third vector at right angles to both; its length is the area of the parallelogram they span | [1,0,0] × [0,1,0] = [0,0,1] |
+| **Hadamard product** $A \odot B$ | multiply matching cells; *not* matrix multiplication | quantities ⊙ prices, cell by cell |
+| **Frobenius norm** | length of a matrix as if it were one long vector | $\sqrt{1+4+9+16} = 5.48$ for [[1,2],[3,4]] |
+| **Column space** | every output $A\mathbf{x}$ can reach | the bills a price list can produce |
+| **Null space** | inputs that $A$ sends to zero | order changes that leave every bill unchanged |
+| **Positive definite** | symmetric with all eigenvalues above 0; $\mathbf{x}^\top A \mathbf{x} > 0$ | a bowl-shaped cost with one lowest point |
+| **SVD** | every matrix is rotate, stretch, rotate: $A = U \Sigma V^\top$. The stretches are the **singular values** | PCA is the SVD of centred data |
+| **Low-rank approximation** | keep only the largest singular values: most of the table in far fewer numbers | compression, recommenders |
+| **Least squares** | when $A\mathbf{x} = \mathbf{b}$ has no exact answer, the $\mathbf{x}$ whose $A\mathbf{x}$ is the **projection** of $\mathbf{b}$ onto the column space | fitting a line through noisy bills |
+
+**By hand: rank and null space.** $A = \begin{bmatrix} 1 & 2 \\ 2 & 4 \end{bmatrix}$. The second row is twice the first, so the rank is 1. $A \begin{bmatrix} 2 \\ -1 \end{bmatrix} = \begin{bmatrix} 0 \\ 0 \end{bmatrix}$: swapping two of the first item for one of the second changes no bill. That direction is the null space. Rank (1) plus the size of the null space (1) equals the number of columns (2), always.
+
+**By hand: low rank.** A table whose every row is a multiple of [1, 2, 3] has rank 1. Storing one row and one multiplier per row replaces the whole table.
+
+> **Named mistake: The Long Arrow.** Comparing directions with a raw dot product. A long vector scores high against everything, whatever its direction. Scale both to unit vectors first (that is cosine similarity), or you are measuring size, not alignment.
+
+#%% plan Check the vocabulary with numbers
+1. Unit vector, orthogonality, cross product and its area.
+2. Hadamard product against matrix product, and the Frobenius norm.
+3. Rank and null space of the 2×2 example.
+4. SVD of a small table: rebuild it from its largest singular value only and measure the error.
+5. Positive definiteness from eigenvalues, and a least-squares fit as a projection.
+
+#%% code
+v = np.array([3.0, 4.0]); unit = v / np.linalg.norm(v)
+a3, b3 = np.array([1.0, 0, 0]), np.array([0, 1.0, 0])
+print("unit vector", unit, "| length", np.linalg.norm(unit), "| cross product", np.cross(a3, b3), "| dot of orthogonal vectors", float(a3 @ b3))
+
+A2 = np.array([[1.0, 2], [3, 4]]); B2 = np.array([[10.0, 0], [0, 10]])
+print("Hadamard:\n", A2 * B2, "\nmatrix product:\n", A2 @ B2, "\nFrobenius norm:", round(float(np.linalg.norm(A2)), 2))
+
+S = np.array([[1.0, 2], [2, 4]])
+print("rank", np.linalg.matrix_rank(S), "| S @ [2, -1] =", S @ np.array([2, -1]))
+
+orders = np.array([[2.0, 4, 6], [1, 2, 3], [3, 6, 9.2]])            # almost rank 1
+U, sing, Vt = np.linalg.svd(orders)
+rank1 = sing[0] * np.outer(U[:, 0], Vt[0])
+print("singular values", sing.round(3), "| error of the rank-1 rebuild", round(float(np.linalg.norm(orders - rank1)), 3))
+assert np.allclose(U @ np.diag(sing) @ Vt, orders)
+
+P = np.array([[2.0, 1], [1, 2]])
+print("eigenvalues", np.linalg.eigvalsh(P), "-> positive definite:", bool((np.linalg.eigvalsh(P) > 0).all()))
+
+X = np.c_[np.ones(4), [1, 2, 3, 4]]; y = np.array([2.1, 3.9, 6.2, 7.8])      # no exact line through 4 points
+coef, *_ = np.linalg.lstsq(X, y, rcond=None)
+residual = y - X @ coef
+print("least-squares line", coef.round(3), "| residual is orthogonal to the columns:", (X.T @ residual).round(10))
+
+#%% md
+<details><summary><b>Check yourself:</b> the last line printed zeros. Why must the leftover be at right angles to the columns of X?</summary>
+
+If the leftover leaned towards any column, you could move a little further along that column and get closer to y. The closest point is reached exactly when nothing is left over in any direction the columns can reach. That is what "projection" means.
+</details>
+
+---
+# 12. More tools from calculus
+
+> **Farid:** "You found the best price. How do you know it is the best and not just a flat spot?"
+
+**In plain words.** Sections 6 and 7 used first derivatives to walk downhill. These tools describe the *shape* of the hill, handle rules you are not allowed to break, and turn curves back into totals.
+
+| Term | Plain meaning | Tiny example |
+|---|---|---|
+| **Second derivative** | how the slope itself is changing: positive means a bowl, negative a dome | profit $-2p^2 + 40p$ has second derivative −4: a dome, so the flat spot is a maximum |
+| **Hessian** | the table of all second partial derivatives of a many-input function | for $x^2 + 3y^2$: [[2, 0], [0, 6]] |
+| **Jacobian** | the table of first derivatives when there are several outputs as well as several inputs | one row per output, one column per input |
+| **Convex function** | bowl-shaped everywhere: any local minimum is the global one. Test: Hessian positive semi-definite | squared error for linear regression |
+| **Saddle point** | flat, but a minimum in one direction and a maximum in another | $x^2 - y^2$ at the origin |
+| **Taylor series** | approximate a curve near a point with a line, then a parabola, and so on | $e^x \approx 1 + x + x^2/2$ near 0 |
+| **Finite differences** | estimate a slope from two nearby values; how you check a hand-derived gradient | $(f(x+h) - f(x-h)) / 2h$ |
+| **Integral** | the total built up by a rate: the area under a curve | litres sold = area under the sales-rate curve |
+| **Lagrange multiplier** | optimise while obeying an equality rule: at the best point the gradient of the goal is a multiple $\lambda$ of the gradient of the rule | best mix on a fixed budget |
+| **Newton's method** | use the second derivative to jump to where the slope would be zero | fewer, cleverer steps than gradient descent |
+
+**By hand: Taylor.** $e^{0.1}$: line $1 + 0.1 = 1.1$; adding the parabola term $0.1^2/2 = 0.005$ gives 1.105. The true value is 1.10517.
+
+**By hand: integral.** Sales run at $2t$ glasses an hour, $t$ hours after opening. In the first 3 hours: area of a triangle with base 3 and height 6 = **9 glasses**. As a formula, $\int_0^3 2t\,dt = t^2 \big|_0^3 = 9$.
+
+**By hand: Lagrange.** Farid has ₹10 for mango ($x$) and lime ($y$) at ₹1 each, and taste is $xy$. Rule: $x + y = 10$. Gradient of taste is $[y, x]$; gradient of the rule is $[1, 1]$. They are parallel when $y = \lambda$ and $x = \lambda$, so $x = y = 5$, taste 25. The multiplier $\lambda = 5$ is also what one more rupee of budget is worth in extra taste.
+
+> **Named mistake: The Flat-Spot Fallacy.** Treating every point where the gradient is zero as a minimum. It may be a maximum or a saddle. Check the second derivative (or the Hessian's eigenvalues): all positive is a minimum, all negative a maximum, mixed signs a saddle.
+
+#%% plan Shape, totals and constraints
+1. Estimate a slope with finite differences and compare with the exact derivative.
+2. Build the Hessian of two functions numerically and classify their flat spots by its eigenvalues.
+3. Compare the Taylor line and parabola with the true value of e^0.1.
+4. Compute the integral of 2t from 0 to 3 by adding thin slices and with scipy.
+5. Solve the budget problem with scipy's constrained optimiser, and take three Newton steps on the profit curve.
+
+#%% code
+from scipy import integrate, optimize
+
+f = lambda p: -2 * p**2 + 40 * p
+h = 1e-4
+print("slope at p = 8 by finite differences:", round((f(8 + h) - f(8 - h)) / (2 * h), 4), "| exact:", -4 * 8 + 40)
+
+def hessian(fn, at, h=1e-4):
+    at = np.asarray(at, float); n = len(at); H = np.zeros((n, n))
+    for i in range(n):
+        for j in range(n):
+            ei, ej = np.eye(n)[i] * h, np.eye(n)[j] * h
+            H[i, j] = (fn(at + ei + ej) - fn(at + ei - ej) - fn(at - ei + ej) + fn(at - ei - ej)) / (4 * h * h)
+    return H
+
+for name, fn in (("x^2 + 3y^2", lambda z: z[0]**2 + 3 * z[1]**2), ("x^2 - y^2", lambda z: z[0]**2 - z[1]**2)):
+    eig = np.linalg.eigvalsh(hessian(fn, [0, 0])).round(3)
+    kind = "minimum (convex bowl)" if (eig > 0).all() else "maximum" if (eig < 0).all() else "saddle"
+    print(f"{name}: Hessian eigenvalues {eig} -> {kind}")
+
+print("e^0.1: line", 1 + 0.1, "| parabola", 1 + 0.1 + 0.1**2 / 2, "| true", round(float(np.exp(0.1)), 5))
+
+t = np.linspace(0, 3, 3001)
+print("integral of 2t over 0..3: slices", round(float(((2 * t)[:-1] * np.diff(t)).sum()), 2), "| scipy", round(integrate.quad(lambda s: 2 * s, 0, 3)[0], 2))
+
+best = optimize.minimize(lambda z: -z[0] * z[1], x0=[1, 9], constraints={"type": "eq", "fun": lambda z: z[0] + z[1] - 10})
+print("best mix on a budget of 10:", best.x.round(3), "| taste", round(float(-best.fun), 2))
+assert np.allclose(best.x, [5, 5], atol=1e-3)
+
+p = 2.0
+for _ in range(3):
+    p = p - (-4 * p + 40) / (-4)                 # Newton: slope divided by second derivative
+print("Newton's method lands on p =", p, "(a parabola is solved in one step)")
+
+#%% md
+**Where the probability and statistics tools went.** Sample spaces and axioms, the cdf, joint and marginal distributions, quantiles, MAP estimation, Pearson and Spearman correlation, ANOVA, KL divergence and mutual information are all worked through in the next sheet, `03-statistics`.
+
+<details><summary><b>Check yourself:</b> gradient descent stalls at a point where the gradient is nearly zero and the loss is still high. What might that point be, and how would you tell?</summary>
+
+A saddle point (or a flat plateau), not a minimum. The Hessian there has both positive and negative eigenvalues: the loss still falls in some direction. In deep networks saddles are far more common than poor local minima, and momentum helps to roll through them.
+</details>
+
+---
+# 13. Quick reference
 
 ## Every idea in one table
 
@@ -355,6 +501,8 @@ print(f"observed difference {new.mean() - old.mean():.1f} glasses | p-value {p_v
 | The Flipped Condition | $P(A\mid B) \ne P(B\mid A)$; bring in the prior |
 | Correlation Is Causation | look for the hidden common cause |
 | The p-Value Promise | a p-value is about chance under "no difference", not the chance you are right |
+| The Long Arrow | normalise to unit vectors before comparing directions |
+| The Flat-Spot Fallacy | zero gradient is not enough; check the second derivative or Hessian |
 
 ## Final mastery check
 
@@ -380,4 +528,4 @@ print(steps, round(w, 4))       # 27 steps
 Each step keeps 80% of the remaining gap, so the gap shrinks as $4 \times 0.8^k$, which first drops below 0.01 at $k = 27$.
 </details>
 
-**Where next:** `03-machine-learning` puts all of this to work.
+**Where next:** `04-machine-learning` puts all of this to work.

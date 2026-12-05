@@ -1,0 +1,272 @@
+#%% md
+---
+# 6. Discrete families: counting successes
+
+> **Kiran:** "How many bad boxes in a carton of ten?"
+
+**In plain words.** Many counting situations have the same shape, so their distributions have names. They all start from a **Bernoulli trial**: one try with two results, success (1) with chance $p$ and failure (0) with chance $q = 1 - p$. "Success" just means the thing you are counting, here a defective box.
+
+| Family | The question it answers | Kiran's case |
+|---|---|---|
+| **Binomial** | how many successes in a fixed number of tries? | defective boxes in a carton of 10 |
+| **Geometric** | which try gives the first success? | which box is the first defective one |
+| **Negative binomial** | how many failures before the r-th success? | good boxes before the inspector finds 3 bad ones |
+| **Poisson** | how many events in a stretch of time or space? | customers in ten minutes |
+
+#%% fig families
+
+#%% md
+**Binomial, by hand.** Each box is defective with chance 0.1, independently. In a carton of 10:
+
+- no defectives: 0.9¹⁰ = **0.349**
+- exactly one: 10 places for it × 0.1 × 0.9⁹ = **0.387**
+- at most one: 0.349 + 0.387 = **0.736**
+- on average: 10 × 0.1 = **1** defective, with variance 10 × 0.1 × 0.9 = **0.9**
+
+A binomial needs four things to be true: a fixed number of trials $n$, two results per trial, independent trials, and the same $p$ every time. Drawing **without replacement** from a small stock breaks independence; as a rule of thumb it is close enough to binomial when the sample is at most 5% of the stock.
+
+**Geometric, by hand.** Chance the *third* box inspected is the first defective: good, good, bad = 0.9 × 0.9 × 0.1 = **0.081**. On average the first defective is box number 1 / 0.1 = **10**.
+
+**Negative binomial, by hand.** The inspector stops at the 3rd defective. Expected number of good boxes seen before that: 3 × 0.9 / 0.1 = **27**. Here the number of successes is fixed and the number of trials is random, the reverse of the binomial.
+
+**Poisson, by hand.** Customers arrive at an average of 4 per ten minutes. Chance of none in the next ten minutes: e⁻⁴ = **0.018**. Chance of exactly two: e⁻⁴ × 4² / 2! = **0.147**. A Poisson fits when events are independent of each other, never arrive exactly together, and come at a steady average rate. Its mean and variance are the same number.
+
+**Poisson as a shortcut for the binomial.** 1,000 pieces, each with a 0.002 chance of containing a bit of shell. Many tries, tiny chance: use Poisson with $\mu = np = 2$. Chance of no shell at all ≈ e⁻² = **0.1353**. The exact binomial answer is 0.998¹⁰⁰⁰ = 0.1351.
+
+**The formula.**
+
+| Family | pmf | Mean | Variance |
+|---|---|---|---|
+| Bernoulli($p$) | $p^x q^{1-x}$, $x = 0, 1$ | $p$ | $pq$ |
+| Binomial($n, p$) | $b(x; n, p) = \binom{n}{x} p^x q^{\,n-x}$, $x = 0, \dots, n$ | $np$ | $npq$ |
+| Geometric($p$) | $q^{\,x-1} p$, $x = 1, 2, \dots$ | $1/p$ | $q/p^2$ |
+| Negative binomial($r, p$) | $nb(x; r, p) = \binom{x+r-1}{r-1} p^r q^{\,x}$, $x = 0, 1, \dots$ | $r q / p$ | $r q / p^2$ |
+| Poisson($\mu$) | $p(x; \mu) = \dfrac{e^{-\mu} \mu^x}{x!}$, $x = 0, 1, \dots$ | $\mu$ | $\mu$ |
+
+The binomial cdf is $B(x; n, p) = \sum_{y=0}^{x} b(y; n, p)$. If $n \to \infty$ and $p \to 0$ while $np \to \mu$, then $b(x; n, p) \to p(x; \mu)$.
+
+#%% plan Four families, checked against the hand numbers
+1. Write the binomial pmf from its formula and compare it with the library.
+2. Compute the carton answers: none, one, at most one, mean and variance.
+3. Do the same for the geometric, negative binomial and Poisson cases.
+4. Compare the Poisson shortcut with the exact binomial for the shell example.
+5. Plot the binomial and the Poisson side by side.
+
+#%% code
+def binom_pmf(x, n, p):                                   # the formula, written out
+    return comb(n, x) * p**x * (1 - p)**(n - x)
+
+B = stats.binom(10, 0.1)
+print("binomial: P(0)", r(binom_pmf(0, 10, 0.1), 3), "| P(1)", r(B.pmf(1), 3), "| P(<=1)", r(B.cdf(1), 3), "| mean", r(B.mean()), "var", r(B.var()))
+assert np.isclose(binom_pmf(1, 10, 0.1), B.pmf(1))
+
+G = stats.geom(0.1)                                       # trial number of the first success
+print("geometric: P(first defective is box 3)", r(G.pmf(3), 3), "| mean", r(G.mean()))
+
+NB = stats.nbinom(3, 0.1)                                 # failures before the 3rd success
+print("negative binomial: expected good boxes before the 3rd defective", r(NB.mean()), "| by formula", 3 * 0.9 / 0.1)
+
+Po = stats.poisson(4)
+print("Poisson: P(0)", r(Po.pmf(0), 3), "| P(2)", r(Po.pmf(2), 3), "| mean", r(Po.mean()), "var", r(Po.var()))
+print("shell: Poisson", r(stats.poisson(2).pmf(0)), "| exact binomial", r(stats.binom(1000, 0.002).pmf(0)))
+assert round(G.pmf(3), 3) == 0.081 and np.isclose(NB.mean(), 27) and round(Po.pmf(2), 3) == 0.147
+
+fig, (a1, a2) = plt.subplots(1, 2, figsize=(9.6, 3.2))
+k = np.arange(0, 7);  a1.bar(k, B.pmf(k), width=0.6, color=BLUE);  a1.set(title="Binomial(10, 0.1): defectives in a carton", xlabel="defective boxes")
+k = np.arange(0, 12); a2.bar(k, Po.pmf(k), width=0.6, color=AQUA); a2.set(title="Poisson(4): customers in ten minutes", xlabel="customers")
+plt.tight_layout(); plt.show()
+
+#%% md
+> **Named mistake: The Wrong Family.** Using a binomial when the number of tries is not fixed, or when tries affect each other. "Keep testing until three fail" is negative binomial. "Calls per hour" has no fixed number of tries and is Poisson. Ask first: what is fixed, and what is random?
+
+<details><summary><b>Check yourself:</b> a website gets 2 sign-ups an hour on average. Which family describes sign-ups in an hour, and what is the chance of none?</summary>
+
+Poisson with μ = 2: events in a stretch of time at a steady rate. P(0) = e⁻² ≈ 0.135.
+</details>
+
+---
+# 7. Continuous families: the normal and the exponential
+
+> **Kiran:** "How often is a box under 494 grams?"
+
+**In plain words.** A weight can be 499.2 or 499.23 or anything between, so no single value has a chance worth speaking of; $P(X = c) = 0$ for every $c$. Chance belongs to **ranges**. A continuous variable is described by a curve called the **probability density function (pdf)**, $f(x)$, and the chance of a range is the **area under the curve** over that range. The curve never dips below zero and the total area is 1.
+
+Because a single point has no area, $P(a \le X \le b)$, $P(a < X \le b)$ and $P(a < X < b)$ are all equal. The cdf is the area to the left: $F(x) = P(X \le x) = \int_{-\infty}^{x} f(y)\,dy$, and the density is its slope, $F'(x) = f(x)$.
+
+| Name | Formula | In words |
+|---|---|---|
+| Range | $P(a \le X \le b) = \int_a^b f(x)\,dx = F(b) - F(a)$ | area between $a$ and $b$ |
+| Upper tail | $P(X > a) = 1 - F(a)$ | area to the right |
+| Mean | $\mu = E(X) = \int x\, f(x)\,dx$ | balance point of the curve |
+| Function of X | $E[h(X)] = \int h(x)\, f(x)\,dx$ | weight $h(x)$ by the density |
+| Variance | $\sigma^2 = \int (x-\mu)^2 f(x)\,dx = E(X^2) - [E(X)]^2$ | same idea as before, with an integral |
+| Median $\tilde{\mu}$ | $F(\tilde{\mu}) = 0.5$ | half the area on each side |
+| Percentile | the $x$ with $F(x) = $ the stated fraction | the 95th percentile has 95% of the area to its left |
+
+An integral here is just "add up the area in thin slices"; the code does it numerically.
+
+## The normal distribution
+
+The bell curve. It appears whenever a quantity is the sum of many small independent pushes, which is why box weights, heights and measurement errors look normal. It has two parameters: the centre $\mu$ and the spread $\sigma$, written $X \sim N(\mu, \sigma^2)$.
+
+$$f(x; \mu, \sigma) = \frac{1}{\sqrt{2\pi}\,\sigma}\, e^{-(x-\mu)^2 / (2\sigma^2)}$$
+
+**Standardising.** Every normal question becomes the same question by measuring in "standard deviations from the mean": $Z = (X - \mu)/\sigma$. $Z$ follows the **standard normal** $N(0, 1)$, whose pdf is written $\varphi(z)$ and whose cdf is written $\Phi(z)$. By symmetry $\Phi(-z) = 1 - \Phi(z)$.
+
+**By hand.** Box weights are normal with mean 500 g and standard deviation 4 g.
+
+| Question | Standardise | Answer |
+|---|---|---|
+| Under 494 g? | z = (494 − 500) / 4 = −1.5 | Φ(−1.5) = **0.067** |
+| Between 496 and 504 g? | z from −1 to +1 | Φ(1) − Φ(−1) = **0.683** |
+| Weight exceeded by only 5% of boxes? | z = 1.645 | 500 + 1.645 × 4 = **506.6 g** |
+| Two boxes packed together, total under 990 g? | total is N(1000, 16 + 16), sd 5.66, z = −1.77 | **0.039** |
+
+The last row uses a fact worth remembering: for independent normals, $X \pm Y \sim N(\mu_X \pm \mu_Y,\ \sigma_X^2 + \sigma_Y^2)$. Variances add, even for a difference. Standard deviations do not.
+
+**The 68–95–99.7 rule.** About 68% of a normal lies within 1 standard deviation of the mean, 95% within 2, and 99.7% within 3.
+
+**Normal as a shortcut for the binomial.** If the binomial is not too lopsided (both $np \ge 10$ and $n(1-p) \ge 10$), a normal with the same mean and variance is close. Because a bar at $x$ covers $x - 0.5$ to $x + 0.5$, add half a unit, the **continuity correction**:
+
+$$P(X \le x) \approx \Phi\!\left(\frac{x + 0.5 - np}{\sqrt{np(1-p)}}\right)$$
+
+*By hand:* 100 customers, each buys the festival box with chance 0.2. P(at most 25 buy) ≈ Φ((25.5 − 20) / 4) = Φ(1.375) = **0.915**.
+
+## The exponential distribution
+
+The waiting time until the next event when events come at a steady rate $\lambda$: time to the next customer, lifetime of an oven element. $X \sim \text{Exp}(\lambda)$:
+
+$$f(x; \lambda) = \lambda e^{-\lambda x}, \quad x \ge 0 \qquad F(x) = 1 - e^{-\lambda x} \qquad E(X) = \frac{1}{\lambda} \qquad V(X) = \frac{1}{\lambda^2}$$
+
+**By hand.** 4 customers per ten minutes is a rate of 0.4 a minute. Average gap: 1 / 0.4 = **2.5 minutes**. Chance of waiting more than 5 minutes: e^(−0.4 × 5) = e⁻² = **0.135**.
+
+Two facts tie it to earlier ideas. If the *count* in a period is Poisson with rate $\lambda$, the *gap* between events is exponential with the same $\lambda$. And the exponential is **memoryless**: $P(X > a + x \mid X > a) = P(X > x)$. Having already waited 3 minutes does not make the next customer any more "due".
+
+#%% plan Areas under two curves
+1. Define the weight distribution N(500, 4²) and answer the four table questions with its cdf.
+2. Confirm one of them by adding up thin slices of area under the pdf.
+3. Check the binomial shortcut, with and without the half-unit correction, against the exact answer.
+4. Define the waiting-time distribution and check its mean, a tail, and memorylessness.
+5. Plot the bell with the "under 494" area shaded, beside the exponential curve.
+
+#%% code
+W = stats.norm(500, 4)
+print("P(X < 494)", r(W.cdf(494), 3), "| P(496..504)", r(W.cdf(504) - W.cdf(496), 3), "| 95th percentile", r(W.ppf(0.95), 1))
+print("two boxes under 990:", r(stats.norm(1000, sqrt(16 + 16)).cdf(990), 3))
+grid = np.linspace(470, 494, 20_001)
+print("same area by thin slices:", r(W.pdf(grid).sum() * (grid[1] - grid[0]), 3))
+print("within 1, 2, 3 sd:", [r(stats.norm.cdf(k) - stats.norm.cdf(-k), 3) for k in (1, 2, 3)])
+assert round(W.cdf(494), 3) == 0.067 and round(W.ppf(0.95), 1) == 506.6
+
+exact = stats.binom(100, 0.2).cdf(25)
+print("binomial P(X<=25): exact", r(exact), "| normal with correction", r(stats.norm.cdf((25.5 - 20) / 4)), "| without", r(stats.norm.cdf((25 - 20) / 4)))
+
+T = stats.expon(scale=1 / 0.4)                            # scipy uses scale = 1 / rate
+print("exponential: mean", r(T.mean()), "| P(wait > 5)", r(T.sf(5), 3), "| P(wait > 8 | already waited 3)", r(T.sf(8) / T.sf(3), 3))
+assert np.isclose(T.sf(8) / T.sf(3), T.sf(5))             # memoryless
+
+fig, (a1, a2) = plt.subplots(1, 2, figsize=(9.6, 3.2))
+xs = np.linspace(484, 516, 400); a1.plot(xs, W.pdf(xs), color=BLUE)
+a1.fill_between(xs[xs <= 494], W.pdf(xs[xs <= 494]), color=ORANGE)
+a1.annotate("6.7% of boxes", (492.5, 0.012), (485, 0.05), color=INK, arrowprops=dict(arrowstyle="-", color=MUTED))
+a1.set(title="Box weight: the area under 494 g", xlabel="grams")
+ts = np.linspace(0, 12, 400); a2.plot(ts, T.pdf(ts), color=AQUA); a2.fill_between(ts[ts >= 5], T.pdf(ts[ts >= 5]), color=ORANGE)
+a2.set(title="Gap between customers: area beyond 5 min", xlabel="minutes")
+plt.tight_layout(); plt.show()
+
+#%% md
+**Read the plot.** Probability is the shaded area, not the height of the curve. The curve's height at 494 is about 0.03, yet the chance of landing below 494 is 0.067.
+
+> **Named mistake: The Height Trap.** Reading the height of a density curve as a probability. A density can even be greater than 1. Only areas are probabilities; for a continuous variable the chance of any exact value is zero.
+
+<details><summary><b>Check yourself:</b> the correction changed the binomial estimate from 0.894 to 0.915. Why does adding 0.5 help?</summary>
+
+The binomial puts a whole bar of probability on the value 25, covering 24.5 to 25.5 on the number line. Stopping the normal area at 25 cuts that bar in half; stopping at 25.5 includes all of it.
+</details>
+
+---
+# 8. Two variables at once
+
+> **Kiran:** "Do big orders pay by card?"
+
+**In plain words.** One variable at a time cannot answer a question about how two things move together. A **joint distribution** gives the chance of every *pair* of values. From it you can recover each variable alone (the **marginal**), each variable once the other is known (the **conditional**), and a single number for how they move together (**covariance**, and its unit-free version **correlation**).
+
+**By hand.** For each order, $X$ = boxes bought (1 or 2) and $Y$ = paid by card (0 = cash, 1 = card).
+
+| | Cash ($Y=0$) | Card ($Y=1$) | Marginal of $X$ |
+|---|---|---|---|
+| 1 box ($X=1$) | 0.3 | 0.2 | **0.5** |
+| 2 boxes ($X=2$) | 0.1 | 0.4 | **0.5** |
+| Marginal of $Y$ | **0.4** | **0.6** | 1 |
+
+- **Marginals** are the row and column totals, written in the margins: that is where the name comes from.
+- **Conditional**: among 2-box orders, the share paid by card is 0.4 / 0.5 = **0.8**. Among all orders it is 0.6. So yes, big orders lean to card.
+- **Independent?** If they were, the cell would be the product of its margins: 0.5 × 0.6 = 0.3. The table says 0.4, so **no**.
+- **Covariance**: $E(XY)$ = 1 × 1 × 0.2 + 2 × 1 × 0.4 = 1.0. $E(X) = 1.5$, $E(Y) = 0.6$. Covariance = 1.0 − 1.5 × 0.6 = **0.1**.
+- **Correlation**: $V(X) = 0.25$, $V(Y) = 0.24$. 0.1 / √(0.25 × 0.24) = **0.41**.
+
+**The formula.**
+
+| Name | Discrete | Continuous |
+|---|---|---|
+| Joint | $p(x, y) = P(X = x, Y = y)$, all $\ge 0$, sum to 1 | $P((X,Y) \in A) = \iint_A f(x,y)\,dx\,dy$ |
+| Marginal | $p_X(x) = \sum_y p(x, y)$ | $f_X(x) = \int f(x, y)\,dy$ |
+| Conditional | $p_{Y \mid X}(y \mid x) = \dfrac{p(x, y)}{p_X(x)}$ | $f_{Y \mid X}(y \mid x) = \dfrac{f(x, y)}{f_X(x)}$ |
+| Independence | $p(x, y) = p_X(x)\,p_Y(y)$ for every pair | $f(x, y) = f_X(x)\,f_Y(y)$ |
+| Expected value | $E[g(X, Y)] = \sum_x \sum_y g(x, y)\,p(x, y)$ | the same with a double integral |
+
+For a rectangle the order of integration does not matter: $\int_c^d\!\int_a^b f\,dx\,dy = \int_a^b\!\int_c^d f\,dy\,dx$.
+
+$$\text{Cov}(X, Y) = E[(X - \mu_X)(Y - \mu_Y)] = E(XY) - \mu_X \mu_Y \qquad \rho = \text{Corr}(X, Y) = \frac{\text{Cov}(X, Y)}{\sigma_X\,\sigma_Y}$$
+
+Covariance changes if you change units (grams to kilograms), which makes it hard to read. Correlation divides the units out: $-1 \le \rho \le 1$, and $\text{Corr}(aX + b,\ cY + d) = \text{Corr}(X, Y)$ when $a$ and $c$ have the same sign. $\rho = \pm 1$ exactly when $Y = aX + b$. As a rough guide $|\rho| \ge 0.8$ is a strong straight-line relationship.
+
+**Sums and differences.** For $Y = a_1 X_1 + \dots + a_n X_n$:
+
+| Rule | Formula | Needs |
+|---|---|---|
+| Mean | $E(Y) = a_1 \mu_1 + \dots + a_n \mu_n$ | nothing; always true |
+| Variance | $V(Y) = a_1^2 \sigma_1^2 + \dots + a_n^2 \sigma_n^2$ | independence |
+| Variance in general | $V(Y) = \sum_i \sum_j a_i a_j\, \text{Cov}(X_i, X_j)$ | nothing |
+| Difference | $E(X_1 - X_2) = \mu_1 - \mu_2$, $\quad V(X_1 - X_2) = \sigma_1^2 + \sigma_2^2$ | independence for the variance |
+| Normality | a linear combination of independent normals is normal | independence, normality |
+
+Check with the table: $V(X + Y) = 0.25 + 0.24 + 2 \times 0.1 = 0.69$. The extra 0.2 is there because the two are not independent.
+
+**Pearson and Spearman.** The correlation above, computed from data, is the **Pearson** correlation $r$; it measures *straight-line* association. The **Spearman** correlation is Pearson applied to the **ranks** of the data, so it measures whether one rises when the other rises, straight line or not, and is resistant to outliers.
+
+> **Named mistake: Zero Means Nothing.** Concluding that two variables are unrelated because their correlation is 0. Independent variables do have $\rho = 0$, but the reverse fails: if $Y = X^2$ with $X$ symmetric around 0, $Y$ is completely determined by $X$ and the correlation is 0. Correlation sees only straight lines. And a correlation, however strong, does not say which one causes the other.
+
+#%% plan One table, every summary
+1. Store the joint table with rows for X and columns for Y.
+2. Sum across to get the marginals and divide to get a conditional.
+3. Test independence by comparing the table with the product of its margins.
+4. Compute covariance, correlation and V(X + Y), and check the hand numbers.
+5. Show Pearson missing a perfect curved relationship that Spearman also misses, and a rising curve that only Spearman scores as perfect.
+
+#%% code
+joint = np.array([[0.3, 0.2],          # X = 1
+                  [0.1, 0.4]])         # X = 2      columns: Y = 0, 1
+xv, yv = np.array([1, 2]), np.array([0, 1])
+pX, pY = joint.sum(axis=1), joint.sum(axis=0)
+print("marginal of X", pX, "| marginal of Y", pY, "| P(card | 2 boxes) =", r(joint[1, 1] / pX[1]))
+print("independent?", bool(np.allclose(joint, np.outer(pX, pY))))
+
+EX, EY = (xv * pX).sum(), (yv * pY).sum()
+EXY = sum(xv[i] * yv[j] * joint[i, j] for i in range(2) for j in range(2))
+cov = EXY - EX * EY
+VX, VY = (xv**2 * pX).sum() - EX**2, (yv**2 * pY).sum() - EY**2
+rho = cov / sqrt(VX * VY)
+V_sum = sum((xv[i] + yv[j]) ** 2 * joint[i, j] for i in range(2) for j in range(2)) - (EX + EY) ** 2
+print("Cov", r(cov), "| Corr", r(rho, 2), "| V(X+Y) directly", r(V_sum), "| by the rule", r(VX + VY + 2 * cov))
+assert np.isclose(cov, 0.1) and round(rho, 2) == 0.41 and np.isclose(V_sum, 0.69)
+
+u = np.linspace(-3, 3, 61)
+print("Y = X^2 :  Pearson", r(stats.pearsonr(u, u**2)[0], 2), "| Spearman", r(stats.spearmanr(u, u**2)[0], 2))
+print("Y = e^X :  Pearson", r(stats.pearsonr(u, np.exp(u))[0], 2), "| Spearman", r(stats.spearmanr(u, np.exp(u))[0], 2))
+
+#%% md
+<details><summary><b>Check yourself:</b> you convert box weight from grams to kilograms. What happens to its covariance with price, and to its correlation with price?</summary>
+
+The covariance is divided by 1,000, because covariance carries the units of both variables. The correlation does not change: it is unit-free.
+</details>

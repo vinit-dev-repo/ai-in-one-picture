@@ -6,11 +6,11 @@ Notebook: [`01-python-essentials.ipynb`](../01-python-essentials.ipynb)
 
 ## What this sheet is
 
-Enough Python to read and write every other sheet: values, containers, loops, functions, classes, files, and a first look at NumPy and pandas.
+Enough Python to read and write every other sheet: values, containers, loops, functions, classes, files, a first look at NumPy and pandas, and the smaller pieces met in other people's code (properties, closures, regular expressions, async).
 
 - **Story world:** Pustak Corner, a small lending library run by your aunt Kamala. You move her paper ledger into Python.
 - **Before you start:** Nothing. This is the starting point.
-- **Size:** 13 sections, 12 runnable code cells, 6 diagrams, 11 named mistakes, 7 self-check questions.
+- **Size:** 14 sections, 13 runnable code cells, 6 diagrams, 12 named mistakes, 8 self-check questions.
 - **Good to know:** Every code cell runs with the standard library plus NumPy and pandas. There are no formulas; 'by hand' means tracing execution.
 
 ## How it teaches
@@ -52,6 +52,7 @@ Each section opens with a request from Kamala. The request is the reason the ide
 | 10 | "Log every loan without rewriting every function." | Decorators and context managers |
 | 11 | "Someone else will maintain this." | Type hints, modules, environments |
 | 12 | "Give me totals by month." | First taste of NumPy and pandas |
+| 13 | "What is this symbol in other people's code?" | Properties, class methods, closures, regular expressions, async |
 
 ## Sections
 
@@ -67,7 +68,8 @@ Each section opens with a request from Kamala. The request is the reason the ide
 10. Wrapping behaviour: decorators and context managers
 11. Code that other people can maintain
 12. First taste of NumPy and pandas
-13. Quick reference
+13. The rest of the toolbox
+14. Quick reference
 
 ## Plans before code
 
@@ -85,6 +87,7 @@ Each code cell is preceded by its steps in everyday language. The plans in this 
 - Add logging and timing without touching the function body
 - Add hints and a test
 - Fines for every loan, then totals by month
+- Twelve small pieces, one cell
 
 ## Diagrams
 
@@ -114,6 +117,7 @@ Each is introduced where it bites, and all are collected with their cures in the
 - The Used-Up Generator
 - The Global Install
 - The Hidden Loop
+- The Blocking Wait
 
 ## How to study it
 

@@ -12,6 +12,8 @@ The notebooks are generated, not edited by hand. Edit the sources here and rebui
 | `make_docs.py` | writes the top-level README and the guides from the sources |
 | `build_all.sh` | rebuilds everything |
 
+Source prefixes: `py` Python, `ma` maths, `st` statistics, `ml` machine learning, `dl` deep learning, `cv` computer vision, `nl` NLP, `ga` generative AI, `ai` the AI big picture.
+
 ## Cell markers in the source files
 
 ```
