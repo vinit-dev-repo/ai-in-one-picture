@@ -15,7 +15,7 @@ def labels():
     s.group(500, 58, 456, 186, "Two labels, one list: the Shared Label trap")
     s.box(520, 88, 130, 44, "shelf_a", [], "sand", center=True)
     s.box(520, 156, 130, 44, "shelf_b", [], "sand", center=True)
-    s.box(736, 110, 200, 68, "one list", ["['Malgudi Days', 'Godan']"], "rose", center=True)
+    s.box(736, 110, 200, 68, "one list", ["['Little Women', 'Faust']"], "rose", center=True)
     s.arrow([(650, 110), (734, 130)], curve="h"); s.arrow([(650, 178), (734, 158)], curve="h")
     s.text(520, 226, "shelf_b = shelf_a   copies nothing", size=12.5, fill=MUTED)
     return s.render(), "Assignment never copies. It only decides which value a name points to.", "Names as labels on values"
@@ -23,10 +23,10 @@ def labels():
 
 def containers():
     s = Svg(W, 250, "Four containers, four jobs", "List: ordered and changeable. Tuple: ordered and fixed. Dictionary: look up a value by its key. Set: unique items with fast membership tests.")
-    s.box(24, 62, 222, 128, "list  [ ]", ["ordered, changeable", "['Godan', 'Guide', 'Gora']", "use: a shelf you add to", "and sort"], "blue")
-    s.box(260, 62, 222, 128, "tuple  ( )", ["ordered, fixed", "('Guide', 1958)", "use: one record that", "should not change"], "slate")
-    s.box(496, 62, 222, 128, "dict  { key: value }", ["look up by name", "{'Godan': 2, 'Guide': 0}", "use: the stock book"], "teal")
-    s.box(732, 62, 224, 128, "set  { }", ["unique, no order", "{'Asha', 'Ravi'}", "use: who has borrowed?", "remove duplicates"], "sand")
+    s.box(24, 62, 222, 128, "list  [ ]", ["ordered, changeable", "['Faust', 'Hobbit', 'Hamlet']", "use: a shelf you add to", "and sort"], "blue")
+    s.box(260, 62, 222, 128, "tuple  ( )", ["ordered, fixed", "('Hobbit', 1958)", "use: one record that", "should not change"], "slate")
+    s.box(496, 62, 222, 128, "dict  { key: value }", ["look up by name", "{'Faust': 2, 'Hobbit': 0}", "use: the stock book"], "teal")
+    s.box(732, 62, 224, 128, "set  { }", ["unique, no order", "{'Ana', 'Rosa'}", "use: who has borrowed?", "remove duplicates"], "sand")
     s.text(24, 222, "Ask two questions: does the order matter, and do I look things up by position or by name?", size=13, fill=MUTED)
     return s.render(), "Choosing the container first usually makes the rest of the code short.", "List, tuple, dict and set"
 
@@ -76,8 +76,8 @@ def classes():
     s.box(24, 62, 250, 124, "class Book", ["attributes: title, copies", "method: lend()", "the blank index card"], "blue")
     s.arrow([(274, 100), (380, 84)], "build", label_at=(326, 78), curve="h")
     s.arrow([(274, 148), (380, 164)], "build", label_at=(326, 198), curve="h")
-    s.box(382, 58, 250, 54, "Book('Godan', copies=2)", [], "teal", center=True)
-    s.box(382, 138, 250, 54, "Book('Guide', copies=0)", [], "teal", center=True)
+    s.box(382, 58, 250, 54, "Book('Faust', copies=2)", [], "teal", center=True)
+    s.box(382, 138, 250, 54, "Book('Hobbit', copies=0)", [], "teal", center=True)
     s.text(650, 90, "each object has its own data", size=12.5, fill=MUTED)
     s.text(650, 170, "self means 'this one'", size=12.5, fill=MUTED)
     s.arrow([(149, 186), (149, 214)], "inherits", head=False, label_at=(186, 208))
@@ -86,4 +86,39 @@ def classes():
     return s.render(), "One blueprint, many objects. A subclass reuses the blueprint and changes only what differs.", "Class, objects and inheritance"
 
 
-FIGURES = {f.__name__: f for f in [labels, containers, loop, function, tryflow, classes]}
+
+def setops():
+    s = Svg(W, 300, "Four ways to combine two sets", "Four pairs of overlapping circles for January and February borrowers. Union shades both circles, intersection only the overlap, difference only the part of January outside February, symmetric difference everything except the overlap.")
+    BG_, BLUE_ = "#262626", "#338ced"
+    ops = [("Union", "january | february", "in either month", "{Ana, Rosa, Mei, Ivan}", "u"),
+           ("Intersection", "january & february", "in both months", "{Rosa, Mei}", "i"),
+           ("Difference", "january - february", "in January, not February", "{Ana}", "d"),
+           ("Symmetric difference", "january ^ february", "in exactly one month", "{Ana, Ivan}", "x")]
+    for k, (name, code, words, result, kind) in enumerate(ops):
+        x0 = 24 + k * 238
+        s.rect(x0, 58, 222, 224, "none", "#5d6670", sw=0.8)
+        s.text(x0 + 111, 82, name, size=13.5, weight=600, fill=INK, anchor="middle")
+        c1, c2, cy, r = x0 + 84, x0 + 138, 150, 44
+        if kind in "udx":
+            s.circle(c1, cy, r, "none", BLUE_, op=0.45)
+        if kind in "ux":
+            s.circle(c2, cy, r, "none", BLUE_, op=0.45)
+        if kind in "dxu":
+            s.lens(c1, c2, cy, r, BG_, op=1)
+        if kind == "u":
+            s.lens(c1, c2, cy, r, BLUE_, op=0.45)
+        if kind == "i":
+            s.lens(c1, c2, cy, r, BLUE_, op=0.6)
+        s.circle(c1, cy, r, "#9e9e9e", sw=0.9)
+        s.circle(c2, cy, r, "#9e9e9e", sw=0.9)
+        s.text(c1 - 22, cy + 4, "Ana", size=10.5, fill=SOFT, anchor="middle")
+        s.text((c1 + c2) / 2, cy - 4, "Rosa", size=10.5, fill=SOFT, anchor="middle")
+        s.text((c1 + c2) / 2, cy + 11, "Mei", size=10.5, fill=SOFT, anchor="middle")
+        s.text(c2 + 22, cy + 4, "Ivan", size=10.5, fill=SOFT, anchor="middle")
+        s.text(x0 + 111, 218, code, size=12.5, weight=600, fill=SAND, anchor="middle")
+        s.text(x0 + 111, 238, words, size=12, fill=SOFT, anchor="middle")
+        s.text(x0 + 111, 262, result, size=12, fill=MUTED, anchor="middle")
+    return s.render(), "The left circle is January's borrowers and the right circle February's. Each operator keeps a different region.", "Set operations as Venn diagrams"
+
+
+FIGURES = {f.__name__: f for f in [labels, containers, loop, function, tryflow, classes, setops]}

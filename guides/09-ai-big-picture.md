@@ -8,9 +8,9 @@ Notebook: [`09-ai-big-picture.ipynb`](../09-ai-big-picture.ipynb)
 
 The parts of AI that are not machine learning, and the questions around all of it: search and A*, minimax, constraint satisfaction, rules and knowledge, Q-learning, genetic algorithms, responsible AI, and logic, value iteration, policy gradients, Monte Carlo tree search and adversarial examples.
 
-- **Story world:** A college campus with a lunch-box delivery robot called Dabba, and Professor Iyer who wants it clever.
+- **Story world:** A college campus with a lunch-box delivery robot called Pico, and Professor Chen who wants it clever.
 - **Before you start:** Sheet 01. Reading it after 04 and 08 shows how the pieces connect.
-- **Size:** 10 sections, 9 runnable code cells, 4 diagrams, 4 named mistakes, 3 self-check questions.
+- **Size:** 10 sections, 9 runnable code cells, 5 diagrams, 4 named mistakes, 3 self-check questions.
 - **Good to know:** Everything runs on NumPy. The robot's campus is a 7x10 grid used by three different sections.
 
 ## How it teaches
@@ -82,10 +82,11 @@ The diagrams are embedded in the notebook and also stored as SVG files in [`asse
 
 | File | Shows | Take-away |
 |---|---|---|
-| `01-map.svg` | Map of artificial intelligence | Machine learning is the largest part of AI today, and not the whole of it. Agents combine the left side with the right. |
-| `02-search.svg` | Generic search loop | h is the heuristic: an honest guess of the distance still to go. |
-| `03-minimax.svg` | Minimax tree with pruning | The best move is the one whose worst case is least bad. Pruning skips branches that cannot change it. |
-| `04-qlearn.svg` | Q-learning loop | The same update, with a neural network in place of the table, is deep Q-learning. |
+| `01-nested.svg` | AI, machine learning, deep learning and generative AI as nested circles | Generative AI is a kind of deep learning, which is a kind of machine learning, which is one part of AI. Much of AI is none of the three. |
+| `02-map.svg` | Map of artificial intelligence | Machine learning is the largest part of AI today, and not the whole of it. Agents combine the left side with the right. |
+| `03-search.svg` | Generic search loop | h is the heuristic: an honest guess of the distance still to go. |
+| `04-minimax.svg` | Minimax tree with pruning | The best move is the one whose worst case is least bad. Pruning skips branches that cannot change it. |
+| `05-qlearn.svg` | Q-learning loop | The same update, with a neural network in place of the table, is deep Q-learning. |
 
 ## Named mistakes
 

@@ -8,7 +8,7 @@ Notebook: [`03-statistics.ipynb`](../03-statistics.ipynb)
 
 Probability and statistics in full: describing data, the rules of probability, counting, Bayes, random variables, the named distributions, joint distributions and correlation, sampling distributions and the central limit theorem, estimation, confidence intervals, hypothesis tests, A/B tests and ANOVA, regression inference, chi-square tests, and information measures.
 
-- **Story world:** Mithai Ghar, Kiran's sweet shop, where 500-gram boxes are packed and every question is about whether a number can be trusted.
+- **Story world:** Sweet Spot, Amara's sweet shop, where 500-gram boxes are packed and every question is about whether a number can be trusted.
 - **Before you start:** Sheets 01 and 02.
 - **Size:** 17 sections, 17 runnable code cells, 14 diagrams, 12 named mistakes, 13 self-check questions.
 - **Good to know:** Every hand result is repeated in code and checked with an assert. Simulations show what a confidence level, a false-alarm rate and peeking at an A/B test really mean.
@@ -19,7 +19,7 @@ Ideas in this sheet follow the same steps, in this order. A small idea may skip 
 
 | Step | What you see | Why it is there |
 |---|---|---|
-| **A request** | Kiran asks for something, in a yellow strip | the next idea appears only when the story needs it |
+| **A request** | Amara asks for something, in a yellow strip | the next idea appears only when the story needs it |
 | **In plain words** | the idea with no jargon, usually with an everyday comparison | you can explain it to someone else before seeing any symbol |
 | **By hand** | the same idea with numbers small enough for mental arithmetic | the formula that follows is a summary of something you already did |
 | **The formula** | the arithmetic rewritten in symbols, every symbol named | notation stops being a barrier |
@@ -36,12 +36,12 @@ Seven box weights summarised, a tray of 20 sweets, two cooks and an underweight 
 
 ## The path through the sheet
 
-Each section opens with a request from Kiran. The request is the reason the idea is needed.
+Each section opens with a request from Amara. The request is the reason the idea is needed.
 
-| # | Kiran asks | Idea it leads to |
+| # | Amara asks | Idea it leads to |
 |---|---|---|
 | 1 | "Describe this morning's boxes in two numbers." | Centre, spread, box plots |
-| 2 | "What is the chance a piece has silver leaf?" | Sample space, events, rules of probability |
+| 2 | "What is the chance a piece has gold leaf?" | Sample space, events, rules of probability |
 | 3 | "How many different gift boxes can I offer?" | Product rule, permutations, combinations |
 | 4 | "A box is underweight. Which cook made it?" | Conditional probability, Bayes, independence |
 | 5 | "How many complaint calls should I expect?" | Random variables, pmf, cdf, expectation, variance |
@@ -106,7 +106,7 @@ The diagrams are embedded in the notebook and also stored as SVG files in [`asse
 |---|---|---|
 | `01-boxplot.svg` | Anatomy of a box plot | The box holds the middle half of the data. A value more than 1.5 fourth spreads beyond the box is shown on its own. |
 | `02-venn.svg` | Venn diagram of the tray | Every probability on the tray is a count of pieces in a region, divided by 20. Add the regions up and you get all 20. |
-| `03-given.svg` | Conditional probability on a Venn diagram | P(leaf | kaju) is the overlap as a share of the kaju circle. Everything outside that circle has stopped mattering. |
+| `03-given.svg` | Conditional probability on a Venn diagram | P(leaf | dark) is the overlap as a share of the dark circle. Everything outside that circle has stopped mattering. |
 | `04-cooks.svg` | Bayes rule as areas of a square | Bayes' rule compares areas: each cook's share of the boxes times that cook's underweight rate. |
 | `05-apart.svg` | Disjoint events compared with independent events | Independent events must overlap (unless one is impossible). Events that cannot overlap are the opposite of independent. |
 | `06-families.svg` | Discrete distribution families | Ask what is fixed and what is left to chance. The answer names the family. |

@@ -21,7 +21,7 @@ def pipeline():
 
 
 def embed():
-    s = Svg(W, 300, "Embeddings place words so that similar ones are neighbours", "A scatter of words in two dimensions. Positive tea words cluster together, complaint words cluster elsewhere, and delivery words form a third group. A separate panel shows vector arithmetic: Delhi minus India plus Japan lands on Tokyo.")
+    s = Svg(W, 300, "Embeddings place words so that similar ones are neighbours", "A scatter of words in two dimensions. Positive tea words cluster together, complaint words cluster elsewhere, and delivery words form a third group. A separate panel shows vector arithmetic: Paris minus France plus Japan lands on Tokyo.")
     ox, oy = 60, 270
     s.line(ox, oy, 520, oy, stroke=MUTED, sw=0.8); s.line(ox, oy, ox, 70, stroke=MUTED, sw=0.8)
     groups = [(AQUA_L, [("fresh", 130, 110), ("aromatic", 180, 90), ("smooth", 150, 150), ("lovely", 220, 130)]),
@@ -33,14 +33,14 @@ def embed():
             s.text(x + 9, y + 4, w, size=12, fill=SOFT)
     s.text(60, 62, "a 2-D picture of a many-dimensional space", size=12, fill=MUTED)
     s.group(580, 58, 376, 226, "Directions carry meaning")
-    pts = {"India": (640, 240), "Delhi": (640, 130), "Japan": (840, 240), "Tokyo": (840, 130)}
+    pts = {"France": (640, 240), "Paris": (640, 130), "Japan": (840, 240), "Tokyo": (840, 130)}
     for w, (x, y) in pts.items():
         s.dot(x, y, 4.5, fill=SAND)
         s.text(x + 10, y + (18 if y > 200 else -10), w, size=12.5, weight=600, fill=INK)
     s.arrow([(640, 232), (640, 140)], "capital of", label_at=(690, 190))
     s.arrow([(840, 232), (840, 140)], "capital of", label_at=(890, 190))
     s.arrow([(650, 240), (830, 240)], "move to Japan", label_at=(740, 262))
-    s.text(740, 96, "Delhi - India + Japan = Tokyo", size=12.5, fill=SOFT, anchor="middle")
+    s.text(740, 96, "Paris - France + Japan = Tokyo", size=12.5, fill=SOFT, anchor="middle")
     return s.render(), "Nearness means similar use. The same step in the same direction means the same relationship.", "Word embedding space"
 
 
@@ -109,4 +109,47 @@ def families():
     return s.render(), "Today's large language models are decoder-only transformers.", "Encoder, decoder and encoder-decoder transformers"
 
 
-FIGURES = {f.__name__: f for f in [pipeline, embed, rnn, attention, block, families]}
+
+def heat():
+    s = Svg(W, 330, "Attention as a grid: where the decoder looks for each word it writes", "A four by four grid. Rows are the English words being written, columns the Spanish source words. Each row's largest weight sits on the matching source word.")
+    src = ["el", "té", "está", "fresco"]; tgt = ["the", "tea", "is", "fresh"]
+    Wt = [[0.85, 0.05, 0.05, 0.05], [0.05, 0.85, 0.05, 0.05], [0.05, 0.10, 0.75, 0.10], [0.03, 0.07, 0.10, 0.80]]
+    x0, y0, c = 190, 104, 52
+    s.text(x0 + 2 * c, 66, "source sentence (read by the encoder)", size=12, fill=MUTED, anchor="middle")
+    for j, w in enumerate(src):
+        s.text(x0 + j * c + c / 2, y0 - 8, w, size=13, weight=600, fill=INK, anchor="middle")
+    for i, w in enumerate(tgt):
+        s.text(x0 - 14, y0 + i * c + c / 2 + 5, w, size=13, weight=600, fill=INK, anchor="end")
+        for j in range(4):
+            v = Wt[i][j]
+            s.add(f'<rect x="{x0 + j * c}" y="{y0 + i * c}" width="{c - 3}" height="{c - 3}" rx="3" fill="#338ced" fill-opacity="{0.12 + 0.88 * v:.2f}"/>')
+            s.text(x0 + j * c + c / 2 - 1.5, y0 + i * c + c / 2 + 4, f"{v:.2f}", size=11.5, fill=INK if v > 0.4 else SOFT, anchor="middle")
+    s.text(60, y0 + 2 * c - 6, "word being", size=12, fill=MUTED, anchor="middle")
+    s.text(60, y0 + 2 * c + 10, "written", size=12, fill=MUTED, anchor="middle")
+    s.box(470, 84, 486, 84, "Read one row at a time", ["writing \"tea\": 85% of the attention is on \"té\"", "each row adds up to 1"], "blue")
+    s.box(470, 180, 486, 84, "Nobody labelled these pairs", ["the weights were learned from translated sentences;", "the alignment appeared by itself"], "sand")
+    return s.render(), "Darker means more attention. A bright diagonal shows the two languages keep the same word order here; reordering would bend it.", "Attention weights as a heatmap"
+
+
+def beam():
+    s = Svg(W, 330, "Beam search keeps the best two partial sentences at every step", "A tree. From the start, three first words are scored and the best two kept. Each kept word is extended, the four results are scored, and again the best two are kept: the tea, and a cup.")
+    s.box(24, 150, 120, 50, "start", [], "slate", center=True)
+    first = [("the", "0.60", True, 70), ("a", "0.30", True, 150), ("tea", "0.10", False, 230)]
+    for w, p, keep, y in first:
+        s.arrow([(144, 175), (236, y + 25)], curve="h")
+        s.box(238, y, 170, 50, f"{w}   {p}", [], "teal" if keep else "slate", center=True)
+    s.text(323, 296, "dropped: outside the best 2", size=11.5, fill=MUTED, anchor="middle")
+    second = [("the tea", "0.60 × 0.70 = 0.42", True, 62, 95), ("the cup", "0.60 × 0.20 = 0.12", False, 124, 95),
+              ("a cup", "0.30 × 0.80 = 0.24", True, 186, 175), ("a tea", "0.30 × 0.10 = 0.03", False, 248, 175)]
+    for w, p, keep, y, src in second:
+        s.arrow([(408, src), (518, y + 25)], curve="h")
+        s.box(520, y, 250, 50, f"{w}:  {p}", [], "teal" if keep else "slate", center=True)
+    s.box(800, 62, 156, 112, "Kept", ["the tea  0.42", "a cup  0.24", "extend these next"], "sand")
+    s.text(800, 210, "Greedy search would keep", size=11.5, fill=MUTED)
+    s.text(800, 228, "only one line at each step", size=11.5, fill=MUTED)
+    s.text(800, 246, "and could not recover", size=11.5, fill=MUTED)
+    s.text(800, 264, "from a poor first word.", size=11.5, fill=MUTED)
+    return s.render(), "A sentence's score is the product of its words' probabilities. Beam search carries several candidates forward so that one early choice does not decide everything.", "Beam search with a beam of two"
+
+
+FIGURES = {f.__name__: f for f in [pipeline, embed, rnn, attention, block, families, heat, beam]}

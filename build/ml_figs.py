@@ -220,8 +220,8 @@ def kmeans():
 
 
 def bell():
-    s = Svg(W, 320, "Anomaly detection: how ordinary is this value?", "A bell curve of normal order values centred on 300 rupees with standard deviation 50. Values in the far tails have very low density and are flagged. A 500 rupee order sits four standard deviations out.")
-    ox, oy, sx, sy = 420, 262, 1.62, 22000                      # x in rupees around 300
+    s = Svg(W, 320, "Anomaly detection: how ordinary is this value?", "A bell curve of normal order values centred on 300 dollars with standard deviation 50. Values in the far tails have very low density and are flagged. A 500 dollar order sits four standard deviations out.")
+    ox, oy, sx, sy = 420, 262, 1.62, 22000                      # x in dollars around 300
     X = lambda v: ox + sx * (v - 300)
     pdf = lambda v: math.exp(-((v - 300) ** 2) / 5000) / (50 * math.sqrt(2 * math.pi))
     Y = lambda v: oy - sy * pdf(v)
@@ -231,19 +231,19 @@ def bell():
     s.path([(X(v), Y(v)) for v in range(100, 521, 2)], AQUA_L, 1.8)
     for v in (150, 200, 250, 300, 350, 400, 450, 500):
         s.text(X(v), oy + 18, str(v), size=12, fill=MUTED, anchor="middle")
-    s.text(X(520), oy + 38, "order value (Rs)", size=12, fill=MUTED, anchor="end")
+    s.text(X(520), oy + 38, "order value ($)", size=12, fill=MUTED, anchor="end")
     s.text(X(300), Y(300) - 10, "typical orders", size=13, weight=700, fill=INK, anchor="middle")
     s.text(X(125), oy - 30, "flag zone", size=12, weight=700, fill=INK, anchor="middle")
     s.text(X(462), oy - 30, "flag zone", size=12, weight=700, fill=INK, anchor="middle")
     s.dot(X(500), oy, 5.5, fill=SAND)
-    s.text(X(506), oy - 30, "Rs 500", size=12, fill=SOFT, anchor="middle")
+    s.text(X(506), oy - 30, "$500", size=12, fill=SOFT, anchor="middle")
     s.box(742, 62, 214, 126, "The rule", ["learn mean and sd from", "normal orders", "p(x) below epsilon -> flag", "epsilon tuned on validation"], "slate")
     return s.render(), "The flagged zones are where the density p(x) falls below the threshold epsilon: more than 3 standard deviations from the mean here.", "Bell curve with anomaly thresholds"
 
 
 def recommender():
     s = Svg(W, 330, "Recommenders: match taste to content, then narrow down", "A user taste vector and a dish feature vector are multiplied position by position and summed to predict a rating. At scale, retrieval picks a few hundred candidates and ranking orders them.")
-    s.box(24, 62, 220, 92, "Asha's taste vector", ["likes spicy: 5", "likes sweet: 0"], "blue")
+    s.box(24, 62, 220, 92, "Ana's taste vector", ["likes spicy: 5", "likes sweet: 0"], "blue")
     s.text(268, 114, "dot", size=13, weight=700, fill=INK, anchor="middle")
     s.box(292, 62, 220, 92, "Dish feature vector", ["how spicy: 0.9", "how sweet: 0.1"], "teal")
     s.arrow([(512, 108), (572, 108)], "add up")
@@ -266,8 +266,8 @@ def rl():
     s.arrow([(400, 86), (578, 86)], "action: go left or right", 1, label_at=(489, 84))
     s.arrow([(580, 126), (402, 126)], "new state and reward", 2, label_at=(489, 154))
     x0, y0, cw = 90, 228, 160
-    labels = [("Stop 1", "Rs 45, trip ends", "sand"), ("Stop 2", "best: go left", "slate"), ("Stop 3", "best: go right", "slate"),
-              ("Stop 4", "best: go right", "slate"), ("Stop 5", "Rs 50, trip ends", "sand")]
+    labels = [("Stop 1", "$45, trip ends", "sand"), ("Stop 2", "best: go left", "slate"), ("Stop 3", "best: go right", "slate"),
+              ("Stop 4", "best: go right", "slate"), ("Stop 5", "$50, trip ends", "sand")]
     for k, (name, sub, kind) in enumerate(labels):
         s.box(x0 + k * cw, y0, cw - 12, 64, name, [sub], kind, center=True)
     s.arrow([(x0 + cw + 20, y0 + 84), (x0 + 60, y0 + 84)])
@@ -293,13 +293,48 @@ def lifecycle():
     return s.render(), "Most of the work after launch is in the loop at the bottom. The engineering around it is called MLOps.", "Machine learning project lifecycle"
 
 
-FIGURES = {f.__name__: f for f in [kinds, dataprep, training_loop, bowl, sigmoid, confusion, diagnose, tree,
-                                    ensembles, network, kmeans, bell, recommender, rl, lifecycle]}
 
-if __name__ == "__main__":
-    import os, sys
-    out = sys.argv[1]
-    os.makedirs(out, exist_ok=True)
-    for k, (name, fn) in enumerate(FIGURES.items(), 1):
-        open(os.path.join(out, f"{k:02d}-{name.replace('_', '-')}.svg"), "w", encoding="utf-8").write(fn()[0])
-    print("wrote", len(FIGURES), "svg files to", out)
+def prvenn():
+    s = Svg(W, 330, "Precision and recall are two views of one overlap", "A Venn diagram of 100 orders. One circle holds the 10 orders that were really late, the other the 8 the model flagged. They share 6. Four late orders were missed, two flags were false alarms, and 88 orders are outside both.")
+    s.rect(40, 58, 560, 254, "none", "#5d6670", sw=0.8)
+    s.text(54, 78, "100 orders", size=11.5, weight=600, fill=MUTED)
+    s.circle(265, 190, 92, KINDS["blue"][1], "#338ced")
+    s.circle(385, 190, 92, SAND, SAND, op=0.16)
+    s.text(215, 90, "Really late: 10", size=13, weight=600, fill=INK, anchor="middle")
+    s.text(440, 90, "Flagged late: 8", size=13, weight=600, fill=INK, anchor="middle")
+    for x, n, lab in ((218, "4", "missed"), (325, "6", "caught"), (432, "2", "false alarms")):
+        s.text(x, 190, n, size=24, weight=600, fill=INK, anchor="middle")
+        s.text(x, 210, lab, size=11, fill=SOFT, anchor="middle")
+    s.text(110, 280, "88", size=24, weight=600, fill=INK, anchor="middle")
+    s.text(110, 298, "neither (TN)", size=11, fill=SOFT, anchor="middle")
+    for x, t in ((218, "FN"), (325, "TP"), (432, "FP")):
+        s.text(x, 226, t, size=11, fill=MUTED, anchor="middle")
+    s.box(630, 58, 326, 84, "Precision = 6 / 8 = 0.75", ["overlap ÷ the flagged circle", "\"when it raises the alarm, is it right?\""], "sand")
+    s.box(630, 152, 326, 84, "Recall = 6 / 10 = 0.60", ["overlap ÷ the really-late circle", "\"of the late orders, how many caught?\""], "blue")
+    s.box(630, 246, 326, 66, "Flag more orders", ["recall can only rise; precision usually falls"], "slate")
+    return s.render(), "Both metrics have the same top line, the overlap. They differ only in which circle they divide by.", "Precision and recall as a Venn diagram"
+
+
+def darts():
+    s = Svg(W, 310, "Bias and variance as shots at a target", "Four targets. Tight on the centre: a good model. Scattered around the centre: high variance, overfitting. Tight but off-centre: high bias, underfitting. Scattered and off-centre: both.")
+    tight = [(-6, -4), (5, -7), (7, 5), (-4, 7), (0, 0), (-8, 2), (3, 9)]
+    wide = [(-38, -20), (30, -42), (44, 18), (-22, 40), (4, -6), (-50, 8), (16, 50)]
+    sets = [("Just right", "low bias, low variance", tight, (0, 0), 1, "good on training and on new orders"),
+            ("Overfitting", "low bias, high variance", wide, (0, 0), 1, "changes a lot with the training sample"),
+            ("Underfitting", "high bias, low variance", tight, (34, -30), 1, "too simple: consistently off"),
+            ("Both", "high bias, high variance", wide, (26, -22), 0.55, "wrong model and too little data")]
+    for k, (title, sub, pts, (ox, oy), sc, note) in enumerate(sets):
+        cx, cy = 134 + k * 237, 150
+        for r in (78, 52, 26):
+            s.circle(cx, cy, r, "#5d6670", sw=0.8)
+        s.add(f'<circle cx="{cx}" cy="{cy}" r="4" fill="{SAND}"/>')
+        for dx, dy in pts:
+            s.add(f'<circle cx="{cx + ox + dx * sc}" cy="{cy + oy + dy * sc}" r="4.2" fill="#338ced" stroke="#262626" stroke-width="1.5"/>')
+        s.text(cx, 254, title, size=13.5, weight=600, fill=INK, anchor="middle")
+        s.text(cx, 273, sub, size=12, fill=SOFT, anchor="middle")
+        s.text(cx, 291, note, size=11.5, fill=MUTED, anchor="middle")
+    return s.render(), "The centre is the truth. Each dot is the same model trained on a different sample of data.", "Bias and variance targets"
+
+
+FIGURES = {f.__name__: f for f in [kinds, dataprep, training_loop, bowl, sigmoid, confusion, diagnose, tree,
+                                    ensembles, network, kmeans, bell, recommender, rl, lifecycle, prvenn, darts]}

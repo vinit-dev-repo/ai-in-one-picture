@@ -80,7 +80,7 @@ def transform():
 
 
 def tangent():
-    s = Svg(W, 320, "The derivative is the slope of the curve where you stand", "Profit against price is an upside-down U peaking at 30 rupees with profit 800. At 20 rupees the tangent slopes upward with slope 40. At 30 the tangent is flat.")
+    s = Svg(W, 320, "The derivative is the slope of the curve where you stand", "Profit against price is an upside-down U peaking at 30 dollars with profit 800. At 20 dollars the tangent slopes upward with slope 40. At 30 the tangent is flat.")
     ox, oy = 90, 280
     X = lambda p: ox + (p - 10) * 13
     Y = lambda v: oy - v * 0.25
@@ -89,15 +89,15 @@ def tangent():
         s.text(X(p), oy + 16, str(p), size=11, fill=MUTED, anchor="middle")
     for v in (200, 400, 600, 800):
         s.text(ox - 8, Y(v) + 4, str(v), size=11, fill=MUTED, anchor="end"); s.line(ox, Y(v), X(50), Y(v), stroke=RULE, sw=0.5)
-    s.text(X(50), oy + 34, "price per glass (Rs)", size=11.5, fill=MUTED, anchor="end")
-    s.text(ox + 8, Y(880) + 8, "daily profit (Rs)", size=11.5, fill=MUTED)
+    s.text(X(50), oy + 34, "price per glass ($)", size=11.5, fill=MUTED, anchor="end")
+    s.text(ox + 8, Y(880) + 8, "daily profit ($)", size=11.5, fill=MUTED)
     f = lambda p: (p - 10) * (100 - 2 * p)
     s.path([(X(p / 4), Y(f(p / 4))) for p in range(40, 201)], BLUE_L, 1.8)
     s.path([(X(14), Y(600 - 6 * 40)), (X(26), Y(600 + 6 * 40))], ORANGE_L, 1.3)
     s.path([(X(23), Y(800)), (X(37), Y(800))], AQUA_L, 1.3)
     s.dot(X(20), Y(600), 4.5, fill=SAND); s.dot(X(30), Y(800), 4.5, fill=SAND)
-    s.text(X(20) - 12, Y(600) - 10, "at Rs 20: slope +40", size=12, fill=SOFT, anchor="end")
-    s.text(X(30), Y(800) - 12, "at Rs 30: slope 0, the peak", size=12, weight=600, fill=INK, anchor="middle")
+    s.text(X(20) - 12, Y(600) - 10, "at $20: slope +40", size=12, fill=SOFT, anchor="end")
+    s.text(X(30), Y(800) - 12, "at $30: slope 0, the peak", size=12, weight=600, fill=INK, anchor="middle")
     s.box(700, 70, 256, 96, "Reading the slope", ["positive: raise the price", "negative: lower the price", "zero: you are at a peak or valley"], "slate")
     s.box(700, 182, 256, 76, "Chain rule", ["slope of a chain of steps =", "the slopes multiplied together"], "sand")
     return s.render(), "Follow the slope uphill to maximise profit. Training a model follows the slope downhill to minimise error.", "Derivative as tangent slope"
@@ -142,4 +142,28 @@ def bell():
     return s.render(), "A value more than 3 standard deviations from the mean is rare enough to be worth a second look.", "Normal distribution with 68-95-99.7 bands"
 
 
-FIGURES = {f.__name__: f for f in [lines, vectors, transform, tangent, bayes, bell]}
+
+def events():
+    s = Svg(W, 270, "Or, and, not: three regions of the same picture", "Three panels with two overlapping circles A and B inside a box. The first shades both circles for A or B. The second shades only the overlap for A and B. The third shades everything outside circle A for not A.")
+    BG_ = "#262626"
+    panels = [("A or B", "P(A) + P(B) − P(A and B)", "o"), ("A and B", "P(A | B) × P(B)", "a"), ("not A", "1 − P(A)", "n")]
+    for k, (name, rule, kind) in enumerate(panels):
+        x0 = 24 + k * 318
+        if kind == "n":
+            s.add(f'<rect x="{x0}" y="58" width="300" height="150" rx="4" fill="{BLUE_L}" fill-opacity="0.35"/>')
+            s.circle(x0 + 120, 136, 52, "none", BG_, op=1)
+        s.rect(x0, 58, 300, 150, "none", "#5d6670", sw=0.8)
+        c1, c2, cy, r = x0 + 120, x0 + 186, 136, 52
+        if kind == "o":
+            s.circle(c1, cy, r, "none", BLUE_L, op=0.4); s.circle(c2, cy, r, "none", BLUE_L, op=0.4)
+        if kind == "a":
+            s.lens(c1, c2, cy, r, BLUE_L, op=0.6)
+        s.circle(c1, cy, r, "#9e9e9e", sw=0.9); s.circle(c2, cy, r, "#9e9e9e", sw=0.9)
+        s.text(c1 - 26, cy + 5, "A", size=15, weight=600, fill=INK, anchor="middle")
+        s.text(c2 + 26, cy + 5, "B", size=15, weight=600, fill=INK, anchor="middle")
+        s.text(x0 + 150, 232, name, size=14, weight=600, fill=INK, anchor="middle")
+        s.text(x0 + 150, 252, rule, size=12.5, fill=SAND, anchor="middle")
+    return s.render(), "The box is everything that can happen. Each rule of probability measures one shaded region.", "Union, intersection and complement"
+
+
+FIGURES = {f.__name__: f for f in [lines, vectors, transform, tangent, bayes, bell, events]}

@@ -2,13 +2,13 @@
 # Maths for Data Science in One Picture
 ## Linear algebra, calculus, probability and statistics, learned at a juice stall
 
-**The story.** Farid runs **Ras Bar**, a juice stall. He is good with fruit and uneasy with numbers, so you become his numbers person. Every question he asks turns out to need one piece of the maths behind machine learning.
+**The story.** Marco runs **Fresh Press**, a juice stall. He is good with fruit and uneasy with numbers, so you become his numbers person. Every question he asks turns out to need one piece of the maths behind machine learning.
 
 Each idea is built the same way: **in plain words**, **by hand** with tiny numbers, **the formula**, **the plan**, then **code** that checks the hand result.
 
-### Farid's questions (the map of this sheet)
+### Marco's questions (the map of this sheet)
 
-| # | Farid asks | Maths you need | Part |
+| # | Marco asks | Maths you need | Part |
 |---|---|---|---|
 | 1 | "Two bills, two fruits. What does each fruit cost?" | Systems of linear equations | Linear algebra |
 | 2 | "How do I write an order as numbers?" | Vectors, norms, dot product | Linear algebra |
@@ -53,16 +53,16 @@ print("numpy", np.__version__)
 ---
 # 1. Systems of linear equations
 
-> **Farid:** "Two bills, two fruits. What does each fruit cost?"
+> **Marco:** "Two bills, two fruits. What does each fruit cost?"
 
-**The story.** Farid lost his supplier's price list, but he has two old bills:
+**The story.** Marco lost his supplier's price list, but he has two old bills:
 
-- 2 crates of mango and 1 crate of lime cost ₹50.
-- 1 crate of mango and 1 crate of lime cost ₹30.
+- 2 crates of mango and 1 crate of lime cost &#36;50.
+- 1 crate of mango and 1 crate of lime cost &#36;30.
 
 **What does one crate of each cost?** Work it out before reading on.
 
-**By hand.** The first bill has exactly one more mango crate than the second and costs ₹20 more. So a mango crate is **₹20**. Put that into the second bill: 20 + lime = 30, so a lime crate is **₹10**.
+**By hand.** The first bill has exactly one more mango crate than the second and costs &#36;20 more. So a mango crate is **&#36;20**. Put that into the second bill: 20 + lime = 30, so a lime crate is **&#36;10**.
 
 **The formula.** Each bill is a **linear equation**; together they are a **system**:
 
@@ -74,9 +74,9 @@ $A$ holds the quantities, $\mathbf{x}$ the unknown prices, $\mathbf{b}$ the tota
 
 | Second bill | What it tells you | Solutions | The system is called |
 |---|---|---|---|
-| 1 mango + 1 lime = ₹30 | something new | exactly one | **non-singular** |
-| 4 mango + 2 lime = ₹100 | the first bill doubled: nothing new | infinitely many | **singular** (redundant) |
-| 4 mango + 2 lime = ₹90 | contradicts the first bill | none | **singular** (contradictory) |
+| 1 mango + 1 lime = &#36;30 | something new | exactly one | **non-singular** |
+| 4 mango + 2 lime = &#36;100 | the first bill doubled: nothing new | infinitely many | **singular** (redundant) |
+| 4 mango + 2 lime = &#36;90 | contradicts the first bill | none | **singular** (contradictory) |
 
 #%% fig lines
 #%% md
@@ -113,7 +113,7 @@ except np.linalg.LinAlgError as problem:
 ---
 # 2. Vectors: an order as a list of numbers
 
-> **Farid:** "How do I write an order as numbers?"
+> **Marco:** "How do I write an order as numbers?"
 
 **In plain words.** A **vector** is an ordered list of numbers. An order of 3 mango juices and 4 lime juices is the vector $[3, 4]$. The order of the entries is a promise: first is always mango, second is always lime. You can also picture a vector as an arrow from the origin to the point (3, 4).
 
@@ -152,7 +152,7 @@ The dot product multiplies matching entries and adds. Dividing by both lengths l
 
 #%% code
 order = np.array([3.0, 4.0])          # (mango, lime) juices
-price = np.array([20.0, 10.0])        # (mango, lime) rupees
+price = np.array([20.0, 10.0])        # (mango, lime) dollars
 
 bill = sum(q * p for q, p in zip(order, price))             # long way
 assert bill == order @ price == 100                          # '@' is the dot product
@@ -170,7 +170,7 @@ print("nothing in common :", round(cosine(np.array([5.0, 0.0]), np.array([0.0, 2
 ---
 # 3. Matrices: many orders at once
 
-> **Farid:** "Price every order at once."
+> **Marco:** "Price every order at once."
 
 **In plain words.** A **matrix** is a grid of numbers. Stack one order per row and you have the day's order book. Multiplying the matrix by the price vector takes the dot product of every row with the prices, giving every bill in one step.
 
@@ -215,7 +215,7 @@ print("is P @ Q the same as Q @ P?", np.array_equal(P @ Q, Q @ P), "-> order mat
 ---
 # 4. What a matrix does
 
-> **Farid:** "What does a matrix *do*?"
+> **Marco:** "What does a matrix *do*?"
 
 **In plain words.** Multiplying by a matrix **moves every point of the plane** in a regular way: it can stretch, squash, rotate, shear or flip, and it always keeps straight lines straight and the origin fixed. This is a **linear transformation**. To see what a matrix does, watch what happens to the unit square.
 
@@ -266,7 +266,7 @@ print("inverse:\n", A_inv, "\nprices:", A_inv @ b)
 ---
 # 5. Eigenvectors and PCA
 
-> **Farid:** "Which direction matters most?"
+> **Marco:** "Which direction matters most?"
 
 **In plain words.** Most arrows change direction when a matrix moves them. A few special arrows only get longer or shorter and stay on their own line. Those are the matrix's **eigenvectors**, and the stretch factor of each is its **eigenvalue**. They are the natural axes of the transformation.
 

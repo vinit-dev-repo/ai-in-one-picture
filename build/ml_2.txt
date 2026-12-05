@@ -2,7 +2,7 @@
 ---
 # 3. Linear regression: predicting a number
 
-> **Meera:** "Tell customers how long their delivery will take."
+> **Maya:** "Tell customers how long their delivery will take."
 
 **The story.** Three past orders from the same kitchen:
 
@@ -285,7 +285,7 @@ It passes through every training point by wriggling wildly between them, so its 
 ---
 # 4. Overfitting and regularization
 
-> **Meera:** "It works on old orders and fails on new ones."
+> **Maya:** "It works on old orders and fails on new ones."
 
 **In plain words.**
 
@@ -361,7 +361,7 @@ Training error rises. The penalty now dominates the cost, so the model shrinks e
 ---
 # 5. Logistic regression: predicting yes or no
 
-> **Meera:** "Warn me if an order will be late: yes or no."
+> **Maya:** "Warn me if an order will be late: yes or no."
 
 **The story.** Late or on time is a category, not a number. Still, "how likely is it to be late?" is a number between 0 and 1, and that we can predict.
 
@@ -449,7 +449,7 @@ print("validation accuracy:", round(late_model.score(X_val, yl_val), 3))
 | Situation | Example | Tool | Output |
 |---|---|---|---|
 | **Binary** | late / on time | sigmoid | one probability |
-| **Multiclass** (exactly one label) | cuisine is pizza, biryani, salad or dessert | **softmax** | one probability per class, adding to 1 |
+| **Multiclass** (exactly one label) | cuisine is pizza, burger, salad or dessert | **softmax** | one probability per class, adding to 1 |
 | **Multi-label** (several can be true) | order contains a drink? a dessert? a veg dish? | one sigmoid per label | independent probabilities |
 
 **Softmax, by hand.** Scores for three classes are 2, 1, 0. Take $e$ to each power: 7.39, 2.72, 1.00. Their sum is 11.11. Divide each by the sum: **0.67, 0.24, 0.09**. Bigger scores get bigger shares, and the shares add to 1.

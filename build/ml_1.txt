@@ -2,7 +2,7 @@
 # Machine Learning in One Picture
 ## From "what is it?" to working code, one small step at a time
 
-**The story.** You have just joined **QuickBite**, a food-delivery app, as its first machine learning engineer. Your manager Meera keeps walking over with a new request. Each request needs one new idea, and each idea is built the same way:
+**The story.** You have just joined **QuickBite**, a food-delivery app, as its first machine learning engineer. Your manager Maya keeps walking over with a new request. Each request needs one new idea, and each idea is built the same way:
 
 1. **In plain words** — the idea with no jargon.
 2. **By hand** — tiny numbers you can check on paper.
@@ -13,9 +13,9 @@
 
 Sections end with a **Check yourself** question. Try it before opening the answer.
 
-### Meera's requests (the map of this sheet)
+### Maya's requests (the map of this sheet)
 
-| # | Meera asks | Idea you need | Type of learning |
+| # | Maya asks | Idea you need | Type of learning |
 |---|---|---|---|
 | 1 | "What can ML even do for us?" | The three kinds of learning | — |
 | 2 | "Here is our order data. Is it usable?" | Splitting, scaling, encoding, pipelines | — |
@@ -104,7 +104,7 @@ Unsupervised. Nobody has labelled each restaurant with a style, so there are no 
 ---
 # 2. Getting the data ready
 
-> **Meera:** "Here is our order data. Is it usable?"
+> **Maya:** "Here is our order data. Is it usable?"
 
 **In plain words.** A model is a student. The data is the textbook. Before the student starts, you hide some pages for the exam, fill in the blanks, and put every measurement on a comparable scale.
 
@@ -123,7 +123,7 @@ orders = pd.DataFrame({
     "items":       rng.integers(1, 7, m),
     "rain":        rng.binomial(1, 0.25, m),
     "peak_hour":   rng.binomial(1, 0.40, m),
-    "cuisine":     rng.choice(["pizza", "biryani", "salad", "dessert"], m),
+    "cuisine":     rng.choice(["pizza", "burger", "salad", "dessert"], m),
 })
 # The hidden "truth" that produced the delivery times. A real company never sees this line.
 orders["delivery_min"] = (8 + 3.0 * orders.distance_km + 1.0 * orders.prep_min

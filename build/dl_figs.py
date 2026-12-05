@@ -122,4 +122,25 @@ def families():
     return s.render(), "Choosing an architecture is choosing which structure in the data to build in instead of learn.", "Neural network architecture families"
 
 
-FIGURES = {f.__name__: f for f in [neuron, xor, backprop, minibatch, dropout, families]}
+
+def lrate():
+    s = Svg(W, 300, "The learning rate decides the size of every step", "Three bowls. With a rate that is too small the ball creeps and stops short. With a good rate it reaches the bottom in a few steps. With a rate that is too large it jumps across the bowl and climbs out.")
+    panels = [("Too small", "safe but slow: may never arrive", [-0.92, -0.80, -0.70, -0.62, -0.55], "slate"),
+              ("About right", "big steps first, small ones near the bottom", [-0.92, -0.42, -0.16, -0.05, 0.0], "green"),
+              ("Too large", "overshoots, and each jump lands higher", [-0.40, 0.52, -0.66, 0.80, -0.95], "rose")]
+    for k, (name, words, xs, kind) in enumerate(panels):
+        x0 = 24 + k * 318
+        s.rect(x0, 58, 300, 224, KINDS[kind][0], KINDS[kind][1])
+        s.text(x0 + 16, 82, name, size=14, weight=600, fill=INK)
+        X = lambda v: x0 + 150 + v * 120
+        Y = lambda v: 232 - v * v * 130
+        s.path([(X(-1 + i / 20), Y(-1 + i / 20)) for i in range(41)], "#9e9e9e", 1.2)
+        for a, b in zip(xs, xs[1:]):
+            s.hop((X(a), Y(a) - 4), (X(b), Y(b) - 4), lift=10 if kind != "rose" else 22)
+        for i, v in enumerate(xs):
+            s.dot(X(v), Y(v), 4.2, fill=SAND if i == len(xs) - 1 else INK)
+        s.text(x0 + 150, 268, words, size=12, fill=SOFT, anchor="middle")
+    return s.render(), "The curve is the loss and the dots are successive weights. Tune the learning rate before anything else.", "Learning rate too small, right, too large"
+
+
+FIGURES = {f.__name__: f for f in [neuron, xor, backprop, minibatch, dropout, families, lrate]}

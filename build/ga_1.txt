@@ -2,15 +2,15 @@
 # Generative AI in One Picture
 ## Large language models, prompting, RAG and agents, built from small working parts
 
-**The story.** Seema runs customer support at **GharTech**, which sells home appliances. Her team answers the same questions all day from a thick policy manual. She asks you to build **Sahayak**, an assistant that can answer customers, look things up, and take simple actions. Each request needs one more idea from generative AI.
+**The story.** Sofia runs customer support at **HomeTech**, which sells home appliances. Her team answers the same questions all day from a thick policy manual. She asks you to build **Milo**, an assistant that can answer customers, look things up, and take simple actions. Each request needs one more idea from generative AI.
 
 Each idea is built the same way: **in plain words**, **by hand**, **the formula**, **the plan**, then **code**.
 
 **How the code works here.** Calling a real language model needs an account and a key, so this notebook uses small **stand-ins** written in plain Python: a toy "model" that picks sentences by word overlap, and word-count vectors in place of a real embedding model. They are labelled wherever they appear. Everything *around* them (chunking, retrieval, ranking, prompts, the tool loop, the agent loop, evaluation) is the real logic, and swapping in a real model is one function. Section 4 shows what that call looks like.
 
-### Seema's requests (the map of this sheet)
+### Sofia's requests (the map of this sheet)
 
-| # | Seema asks | Idea you need |
+| # | Sofia asks | Idea you need |
 |---|---|---|
 | 1 | "What is this thing, really?" | The large language model: tokens and next-token prediction |
 | 2 | "Why does it answer differently each time?" | Sampling: temperature, top-k, top-p |
@@ -59,7 +59,7 @@ print("ready")
 ---
 # 1. What a large language model is
 
-> **Seema:** "What is this thing, really?"
+> **Sofia:** "What is this thing, really?"
 
 **In plain words.** A **large language model (LLM)** does one thing: given some text, it predicts what piece of text comes next. It writes a whole answer by doing that again and again, each time adding its own last piece to the text and predicting the next.
 
@@ -130,7 +130,7 @@ print(generate_greedy("The warranty period is"))
 ---
 # 2. Why answers vary: sampling
 
-> **Seema:** "Why does it answer differently each time?"
+> **Sofia:** "Why does it answer differently each time?"
 
 **In plain words.** The model does not have to take the single most likely token. It can **sample**: roll a weighted die where likelier tokens have more faces. A setting called **temperature** reshapes the die. Low temperature makes the favourite even more favoured, so answers are steady and predictable. High temperature flattens the odds, so answers are more varied and more likely to wander.
 
@@ -183,7 +183,7 @@ print("top-p 0.9 keeps:", top_p(tokens, with_temperature(scores, 1.0)))
 ---
 # 3. Where it came from, and what it costs
 
-> **Seema:** "Where did it learn all this, and what does it cost?"
+> **Sofia:** "Where did it learn all this, and what does it cost?"
 
 **How an LLM is made**
 
@@ -243,15 +243,15 @@ assert math.isclose(one, 0.012)
 ---
 # 4. Prompting: asking well
 
-> **Seema:** "It rambles. Make it answer properly."
+> **Sofia:** "It rambles. Make it answer properly."
 
-**In plain words.** The model only knows what is in its context window. A **prompt** is a brief for a capable new colleague who has never heard of GharTech: say who they are helping, what the task is, what material to use, and what the answer should look like.
+**In plain words.** The model only knows what is in its context window. A **prompt** is a brief for a capable new colleague who has never heard of HomeTech: say who they are helping, what the task is, what material to use, and what the answer should look like.
 
 **The parts of a good prompt**
 
 | Part | Purpose | Example |
 |---|---|---|
-| **Role and task** | who the model is acting as, and the job | "You are a support assistant for GharTech. Answer the customer's question." |
+| **Role and task** | who the model is acting as, and the job | "You are a support assistant for HomeTech. Answer the customer's question." |
 | **Context** | the material to work from, clearly fenced off | the relevant policy text, inside tags |
 | **Rules** | limits and what to do when unsure | "Use only the policy text. If the answer is not there, say you do not know." |
 | **Examples** (few-shot) | one to five samples of input and ideal output | a past question with a model answer |
@@ -284,7 +284,7 @@ client = Anthropic()                        # reads the API key from an environm
 response = client.messages.create(
     model="<current-model-name>",           # look up the current name; they change often
     max_tokens=300,
-    system="You are a support assistant for GharTech. Use only the policy text provided.",
+    system="You are a support assistant for HomeTech. Use only the policy text provided.",
     messages=[{"role": "user", "content": prompt}],
 )
 print(response.content[0].text)
@@ -300,7 +300,7 @@ def build_prompt(question, context_chunks, examples=()):
     context = "\n".join(f'<policy id="{c["id"]}">{c["text"]}</policy>' for c in context_chunks)
     shots = "\n".join(f"Q: {q}\nA: {a}" for q, a in examples)
     return (
-        "You are a support assistant for GharTech.\n"                                   # role and task
+        "You are a support assistant for HomeTech.\n"                                   # role and task
         "Rules: use only the policy text below. If the answer is not there, say you do not know.\n"   # rules
         f"<policies>\n{context}\n</policies>\n"                                          # context, fenced off
         + (f"Examples:\n{shots}\n" if shots else "")                                     # few-shot examples

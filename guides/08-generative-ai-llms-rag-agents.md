@@ -8,9 +8,9 @@ Notebook: [`08-generative-ai-llms-rag-agents.ipynb`](../08-generative-ai-llms-ra
 
 Large language models and how to build with them: next-token prediction, sampling, cost, prompting, hallucination and grounding, embeddings and vector search, RAG, hybrid search and reranking, retrieval metrics, tool use, agents, MCP, skills, context engineering, fine-tuning and LoRA, evaluation and safety.
 
-- **Story world:** GharTech, a home-appliance company. Seema runs support and wants an assistant called Sahayak.
+- **Story world:** HomeTech, a home-appliance company. Sofia runs support and wants an assistant called Milo.
 - **Before you start:** Sheet 07 helps; sheet 01 is enough to follow the code.
-- **Size:** 14 sections, 12 runnable code cells, 7 diagrams, 10 named mistakes, 2 self-check questions.
+- **Size:** 14 sections, 12 runnable code cells, 8 diagrams, 10 named mistakes, 2 self-check questions.
 - **Good to know:** No API key is needed. A language model and an embedding model are replaced by small, clearly labelled stand-ins, while the chunking, retrieval, fusion, prompt building, tool loop, agent loop and evaluation code is the real logic. A real API call is shown for reading.
 
 ## How it teaches
@@ -19,7 +19,7 @@ Ideas in this sheet follow the same steps, in this order. A small idea may skip 
 
 | Step | What you see | Why it is there |
 |---|---|---|
-| **A request** | Seema asks for something, in a yellow strip | the next idea appears only when the story needs it |
+| **A request** | Sofia asks for something, in a yellow strip | the next idea appears only when the story needs it |
 | **In plain words** | the idea with no jargon, usually with an everyday comparison | you can explain it to someone else before seeing any symbol |
 | **By hand** | the same idea with numbers small enough for mental arithmetic | the formula that follows is a summary of something you already did |
 | **The formula** | the arithmetic rewritten in symbols, every symbol named | notation stops being a barrier |
@@ -36,9 +36,9 @@ Softmax over three next tokens at three temperatures, the cost of one support an
 
 ## The path through the sheet
 
-Each section opens with a request from Seema. The request is the reason the idea is needed.
+Each section opens with a request from Sofia. The request is the reason the idea is needed.
 
-| # | Seema asks | Idea it leads to |
+| # | Sofia asks | Idea it leads to |
 |---|---|---|
 | 1 | "What is this thing, really?" | The large language model: tokens and next-token prediction |
 | 2 | "Why does it answer differently each time?" | Sampling: temperature, top-k, top-p |
@@ -95,10 +95,11 @@ The diagrams are embedded in the notebook and also stored as SVG files in [`asse
 | `01-nexttoken.svg` | Next-token prediction loop | A 200-word answer is a few hundred trips round this loop. |
 | `02-prompt.svg` | Parts of a prompt | Stable parts (role, rules, long context) go first, so they can be cached; the changing question goes last. |
 | `03-rag.svg` | RAG pipeline | The model answers from text placed in front of it, not from memory. Updating knowledge means updating the index. |
-| `04-hybrid.svg` | Hybrid search with reranking | Wide and cheap first, narrow and careful second: the same funnel as recommender systems. |
-| `05-tools.svg` | Tool calling sequence | The model never touches the order system. It can only ask, and your code decides whether to do it. |
-| `06-agent.svg` | Agent loop | Tools, memory, plans and sub-agents all hang off this one loop. |
-| `07-ladder.svg` | Prompting, RAG, tools, fine-tuning ladder | Most assistants that work well are a good prompt plus retrieval plus a few tools. |
+| `04-relevant.svg` | Recall and precision of retrieval as a Venn diagram | The model can only answer from what was retrieved, so recall comes first. Reranking then removes the noise. |
+| `05-hybrid.svg` | Hybrid search with reranking | Wide and cheap first, narrow and careful second: the same funnel as recommender systems. |
+| `06-tools.svg` | Tool calling sequence | The model never touches the order system. It can only ask, and your code decides whether to do it. |
+| `07-agent.svg` | Agent loop | Tools, memory, plans and sub-agents all hang off this one loop. |
+| `08-ladder.svg` | Prompting, RAG, tools, fine-tuning ladder | Most assistants that work well are a good prompt plus retrieval plus a few tools. |
 
 ## Named mistakes
 

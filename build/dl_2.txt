@@ -2,7 +2,7 @@
 ---
 # 6. Backpropagation: learning from a mistake
 
-> **Rao:** "How does it learn from a mistake?"
+> **Rossi:** "How does it learn from a mistake?"
 
 **In plain words.** After a wrong answer, every weight in the network shares some of the blame. **Backpropagation** works out each weight's share by walking backwards from the loss to the inputs, using the chain rule: multiply the slopes along the path. Then gradient descent nudges every weight a little in the direction that reduces the loss.
 
@@ -78,7 +78,7 @@ assert np.isclose(grads[0][i, j], (up - down) / (2 * eps), atol=1e-7)
 ---
 # 7. Training faster
 
-> **Rao:** "Training is slow."
+> **Rossi:** "Training is slow."
 
 **In plain words.** One pass over the whole training set is an **epoch**. Computing the gradient on every example before each tiny step is wasteful. Use a **mini-batch**: a random handful of examples gives a rough but cheap estimate of the gradient, so you can take many steps per epoch.
 
@@ -161,7 +161,7 @@ print(f"dev accuracy after 30 epochs: SGD {sgd_hist[-1, 1]:.3f} | Adam {adam_his
 ---
 # 8. Making deep networks trainable
 
-> **Rao:** "Deeper networks refuse to train."
+> **Rossi:** "Deeper networks refuse to train."
 
 **In plain words.** A signal passing through many layers is multiplied again and again. If each layer shrinks it slightly, it fades to nothing; if each layer grows it slightly, it blows up. The same happens to gradients on the way back. These are the **vanishing** and **exploding gradient** problems.
 
@@ -203,7 +203,7 @@ ax.legend(); plt.show()
 ---
 # 9. Regularisation: generalising to new envelopes
 
-> **Rao:** "Perfect on old envelopes, poor on new ones."
+> **Rossi:** "Perfect on old envelopes, poor on new ones."
 
 **In plain words.** A network with enough weights can memorise its training set. **Regularisation** is anything that makes memorising harder, so the network has to learn patterns that carry over to new data.
 
@@ -262,7 +262,7 @@ print(f"dev loss: best {curve[best, 1]:.3f} at epoch {best} | at the end {curve[
 ---
 # 10. What to try next
 
-> **Rao:** "What do we try next?"
+> **Rossi:** "What do we try next?"
 
 **The basic recipe.** Compare three numbers: human-level error, training error, dev error.
 
@@ -293,6 +293,8 @@ With deep learning the two are less of a trade-off than in classical ML: a bigge
 | **Dev and test from the same source** | otherwise you aim at one target and get judged on another |
 | **End-to-end or pipeline?** | one big network needs a lot of data; hand-designed stages need less |
 
+#%% fig lrate
+
 #%% plan Search the learning rate on a log scale
 1. Pick eight learning rates spread evenly on a log scale between 0.0001 and 0.3.
 2. Train a fresh network for 10 epochs with each.
@@ -311,7 +313,7 @@ print("best learning rate tried:", round(float(rates[int(np.argmax(scores))]), 4
 ---
 # 11. The family of architectures
 
-> **Rao:** "Is this the only kind of network?"
+> **Rossi:** "Is this the only kind of network?"
 
 The network built here is a **multilayer perceptron (MLP)**: every neuron connects to every neuron in the next layer. Other architectures build knowledge of the data's shape into the wiring.
 
@@ -330,7 +332,7 @@ The network built here is a **multilayer perceptron (MLP)**: every neuron connec
 ---
 # 12. The real tools
 
-> **Rao:** "Now use the real tools."
+> **Rossi:** "Now use the real tools."
 
 Frameworks do three things you did by hand: they store the weights, they compute every gradient automatically (**autograd**), and they run on GPUs. The model below is the same 64 → 32 → 10 network.
 
@@ -397,7 +399,7 @@ print(f"test accuracy: our NumPy network {accuracy(adam_params, X_test, y_test):
 ---
 # 13. A few more pieces
 
-> **Rao:** "The contractor's code has a warm-up, a Conv1D, an embedding and something called a VAE."
+> **Rossi:** "The contractor's code has a warm-up, a Conv1D, an embedding and something called a VAE."
 
 **In plain words.** These are parts you will meet as soon as you read real training code. Each is small once you see what it does.
 

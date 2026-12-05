@@ -2,15 +2,15 @@
 # Deep Learning in One Picture
 ## Neural networks from one neuron to a trained model, built by hand in NumPy
 
-**The story.** You work at a postal sorting office. Envelopes arrive with handwritten PIN codes, and Mr. Rao, the floor manager, wants a machine to read the digits. Rules written by hand ("a 7 has a flat top...") fail on real handwriting. So you will build something that **learns** the rules from examples: a neural network.
+**The story.** You work at a postal sorting office. Envelopes arrive with handwritten postal codes, and Mr. Rossi, the floor manager, wants a machine to read the digits. Rules written by hand ("a 7 has a flat top...") fail on real handwriting. So you will build something that **learns** the rules from examples: a neural network.
 
 Everything is built from scratch in NumPy, so nothing is hidden. Section 12 shows the same model in PyTorch and Keras.
 
 Each idea is built the same way: **in plain words**, **by hand**, **the formula**, **the plan**, then **code** that checks the hand result.
 
-### Mr. Rao's requests (the map of this sheet)
+### Mr. Rossi's requests (the map of this sheet)
 
-| # | Mr. Rao asks | Idea you need |
+| # | Mr. Rossi asks | Idea you need |
 |---|---|---|
 | 1 | "What is the smallest piece of this machine?" | The neuron |
 | 2 | "One neuron keeps failing on a simple pattern." | Hidden layers and non-linearity |
@@ -69,7 +69,7 @@ plt.show()
 ---
 # 1. The neuron
 
-> **Rao:** "What is the smallest piece of this machine?"
+> **Rossi:** "What is the smallest piece of this machine?"
 
 **In plain words.** A **neuron** is a tiny decision-maker. It looks at some numbers, gives each an importance (**weight**), adds them up with a starting offset (**bias**), and passes the total through a squashing function (**activation**). One neuron with a sigmoid activation is exactly logistic regression.
 
@@ -104,7 +104,7 @@ for x in ([1, 0], [0, 0]):
 ---
 # 2. Why one neuron is not enough
 
-> **Rao:** "One neuron keeps failing on a simple pattern."
+> **Rossi:** "One neuron keeps failing on a simple pattern."
 
 **The story.** A stamp is valid when it has **exactly one** of two marks: mark A or mark B, not both and not neither. This is the "exclusive or" pattern, **XOR**.
 
@@ -163,7 +163,7 @@ print("without ReLU:", (pairs @ W1.T + b1) @ W2, " <- one straight line cannot d
 ---
 # 3. Activation functions
 
-> **Rao:** "What goes between the layers?"
+> **Rossi:** "What goes between the layers?"
 
 | Function | Formula | Output range | Use it for |
 |---|---|---|---|
@@ -197,7 +197,7 @@ plt.tight_layout(); plt.show()
 ---
 # 4. Forward propagation: all envelopes at once
 
-> **Rao:** "Run 1,800 envelopes through it at once."
+> **Rossi:** "Run 1,800 envelopes through it at once."
 
 **In plain words.** **Forward propagation** means feeding inputs through the layers, one after another, to get predictions. Stack all the examples as rows of one matrix and each layer becomes a single matrix multiplication for the whole batch.
 
@@ -243,7 +243,7 @@ for name, arr in [("batch", batch), ("W1", W1), ("A1", A1), ("W2", W2), ("scores
 ---
 # 5. Scoring the answers: softmax and cross-entropy
 
-> **Rao:** "How do we score its answers?"
+> **Rossi:** "How do we score its answers?"
 
 **In plain words.** The network gives ten raw scores per envelope. **Softmax** turns them into ten probabilities that add up to 1. The **cross-entropy loss** then looks only at the probability given to the *correct* digit: high probability, small loss; low probability, large loss.
 

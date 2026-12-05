@@ -2,7 +2,7 @@
 ---
 # 5. Small data: augmentation and transfer learning
 
-> **Hari:** "I only have 200 photos."
+> **Hana:** "I only have 200 photos."
 
 **In plain words.**
 
@@ -50,7 +50,7 @@ print("label for all of them:", digits.target[7])
 ---
 # 6. Networks worth knowing
 
-> **Hari:** "Which famous networks should I know?"
+> **Hana:** "Which famous networks should I know?"
 
 | Network | Year | The idea it introduced |
 |---|---|---|
@@ -73,7 +73,7 @@ print("label for all of them:", digits.target[7])
 ---
 # 7. Object detection
 
-> **Hari:** "Find every pot on the shelf."
+> **Hana:** "Find every pot on the shelf."
 
 **In plain words.** Classification says *what* is in the picture. **Detection** also says *where*, by drawing a **bounding box** around each object, with a class and a confidence score.
 
@@ -147,7 +147,7 @@ print("kept boxes:", [int(k) for k in kept], "-> one per pot, the highest-scorin
 ---
 # 8. Segmentation, and the framework code
 
-> **Hari:** "Colour in exactly which pixels are leaf."
+> **Hana:** "Colour in exactly which pixels are leaf."
 
 **In plain words.** **Segmentation** gives a label to every pixel.
 
@@ -199,7 +199,7 @@ model = keras.Sequential([keras.layers.RandomFlip("horizontal"), keras.layers.Ra
 ---
 # 9. Same or different? Embeddings
 
-> **Hari:** "Is this the same plant as that one?"
+> **Hana:** "Is this the same plant as that one?"
 
 **In plain words.** Classification needs many examples of every class. For "is this the same plant I photographed last week?" you may have a single reference photo: **one-shot learning**. The trick is to train a network that turns any photo into a short vector, an **embedding**, so that photos of the same plant land close together and different plants land far apart. Then "same or different?" is simply "is the distance small?"
 
@@ -237,7 +237,7 @@ print("share whose nearest neighbour has the same label:", round(float((ytr[near
 ---
 # 10. What is new
 
-> **Hari:** "What is new?"
+> **Hana:** "What is new?"
 
 **Vision transformers (ViT).** Cut the image into a grid of patches, say 16 × 16 pixels each. Flatten each patch into a vector, add a note of where it came from, and feed the sequence to a transformer, exactly as if the patches were words. With enough data this matches or beats CNNs, and it is the image side of most current multimodal models.
 
@@ -278,7 +278,7 @@ show([square] + [patches[i].reshape(16, 16, 3) for i in (0, 97, 195)], ["224 x 2
 ---
 # 11. The classic image toolkit
 
-> **Hari:** "Before the photo reaches your network, my nephew's script does a dozen things to it. What are they?"
+> **Hana:** "Before the photo reaches your network, my nephew's script does a dozen things to it. What are they?"
 
 **In plain words.** Long before neural networks, image processing was a set of small, exact operations on the pixel grid. They are still what every pipeline does first (and what a library such as OpenCV provides), and several are the hand-made ancestors of what a CNN learns.
 
@@ -298,6 +298,9 @@ show([square] + [patches[i].reshape(16, 16, 3) for i in (0, 97, 195)], ["224 x 2
 
 **By hand: erosion and dilation.** A row of pixels 0 1 1 1 0 and a stamp 3 wide. Erosion keeps a 1 only where the whole stamp fits on 1s: **0 0 1 0 0**. Dilation writes a 1 wherever the stamp touches any 1: **1 1 1 1 1**.
 
+#%% fig morph
+
+#%% md
 **By hand: receptive field.** One 3 × 3 convolution sees 3 × 3 pixels. Stack a second and each of its inputs already saw 3 × 3, shifted by one: together **5 × 5**. A third makes **7 × 7**. Each stride-1 layer adds (kernel − 1); after a stride-2 layer, every later layer's addition is doubled. This is why two 3 × 3 layers can replace one 5 × 5 with fewer weights (18 against 25).
 
 **Also worth knowing by name.**

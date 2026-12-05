@@ -8,9 +8,9 @@ Notebook: [`06-computer-vision.ipynb`](../06-computer-vision.ipynb)
 
 How computers see: images as arrays, convolution, padding and pooling, CNNs, augmentation and transfer learning, the landmark architectures, detection, segmentation, embeddings, vision transformers, and the classic toolkit of colour spaces, thresholds, morphology, edges and affine transforms.
 
-- **Story world:** LeafLens, an app for Hari's plant nursery that has to recognise flowers, read price tags and find pots on a shelf.
+- **Story world:** LeafLens, an app for Hana's plant nursery that has to recognise flowers, read price tags and find pots on a shelf.
 - **Before you start:** Sheet 05.
-- **Size:** 12 sections, 10 runnable code cells, 6 diagrams, 7 named mistakes, 4 self-check questions.
+- **Size:** 12 sections, 10 runnable code cells, 7 diagrams, 7 named mistakes, 4 self-check questions.
 - **Good to know:** Runs on NumPy, SciPy and scikit-learn and a sample photo that ships with scikit-learn. CNN training code in PyTorch and Keras is shown for reading and is not executed.
 
 ## How it teaches
@@ -19,7 +19,7 @@ Ideas in this sheet follow the same steps, in this order. A small idea may skip 
 
 | Step | What you see | Why it is there |
 |---|---|---|
-| **A request** | Hari asks for something, in a yellow strip | the next idea appears only when the story needs it |
+| **A request** | Hana asks for something, in a yellow strip | the next idea appears only when the story needs it |
 | **In plain words** | the idea with no jargon, usually with an everyday comparison | you can explain it to someone else before seeing any symbol |
 | **By hand** | the same idea with numbers small enough for mental arithmetic | the formula that follows is a summary of something you already did |
 | **The formula** | the arithmetic rewritten in symbols, every symbol named | notation stops being a barrier |
@@ -36,9 +36,9 @@ A 3x3 filter slid over a 4x4 image, the output-size formula on four cases, a wei
 
 ## The path through the sheet
 
-Each section opens with a request from Hari. The request is the reason the idea is needed.
+Each section opens with a request from Hana. The request is the reason the idea is needed.
 
-| # | Hari asks | Idea it leads to |
+| # | Hana asks | Idea it leads to |
 |---|---|---|
 | 1 | "What does the computer see in a photo?" | Images as arrays: pixels, channels, shapes |
 | 2 | "Find the edges of a leaf." | Filters and convolution |
@@ -93,6 +93,7 @@ The diagrams are embedded in the notebook and also stored as SVG files in [`asse
 | `04-residual.svg` | Residual block | This one idea is why networks went from about 20 layers to hundreds. |
 | `05-detect.svg` | IoU and non-max suppression | IoU is used twice: to judge predictions against the truth, and inside NMS to spot duplicates. |
 | `06-patches.svg` | Vision transformer patches | No convolutions: the network learns which patches matter to each other through attention. |
+| `07-morph.svg` | Erosion, dilation and opening on a pixel grid | The stamp here is a 3 by 3 square. Opening is the standard way to clean a mask without changing the size of what remains. |
 
 ## Named mistakes
 

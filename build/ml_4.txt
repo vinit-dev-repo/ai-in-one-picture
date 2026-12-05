@@ -2,7 +2,7 @@
 ---
 # 8. Decision trees and tree ensembles
 
-> **Meera:** "I need rules I can explain to support staff."
+> **Maya:** "I need rules I can explain to support staff."
 
 **In plain words.** A decision tree plays twenty questions with the data. "Is it raining? If yes: is the distance over 5 km? ..." Each question splits the orders into two groups. The answer at the bottom of each path, a **leaf**, is the prediction.
 
@@ -155,7 +155,7 @@ For spreadsheet-style data, gradient-boosted trees remain the first thing to try
 ---
 # 9. Other models worth knowing
 
-> **Meera:** "Are there other models worth a try?"
+> **Maya:** "Are there other models worth a try?"
 
 | Model | In plain words | Strength | Weakness |
 |---|---|---|---|
@@ -209,7 +209,7 @@ for name, model in others.items():
 ---
 # 10. Clustering: finding groups nobody labelled
 
-> **Meera:** "What kinds of customers do we have?"
+> **Maya:** "What kinds of customers do we have?"
 
 **In plain words.** Nobody has tagged customers as "occasional" or "regular". **Clustering** finds groups of similar rows by itself. The best-known method, **K-means**, works like placing $K$ pick-up kiosks in a city:
 
@@ -300,7 +300,7 @@ ax1.set(title="Elbow: cost stops falling quickly after K = 3", xlabel="K", ylabe
 labels = KMeans(3, n_init=10, random_state=0).fit_predict(customers_scaled)
 for k, colour, marker in zip(range(3), [BLUE, ORANGE, AQUA], ["o", "s", "^"]):
     ax2.scatter(customers[labels == k, 0], customers[labels == k, 1], s=14, color=colour, marker=marker, label=f"group {k + 1}")
-ax2.set(title="Three customer groups", xlabel="orders per month", ylabel="average spend (Rs)")
+ax2.set(title="Three customer groups", xlabel="orders per month", ylabel="average spend ($)")
 ax2.legend(); plt.tight_layout(); plt.show()
 print("silhouette by K:", {k: round(float(s), 2) for k, s in zip(ks, silhouette)})
 
@@ -314,7 +314,7 @@ print("silhouette by K:", {k: round(float(s), 2) for k, s in zip(ks, silhouette)
 | **Hierarchical (agglomerative)** | Merge the two closest groups, repeatedly, into a tree | You want a hierarchy, such as cuisine families |
 | **Gaussian mixture (GMM)** | Each group is a bell-shaped cloud; every point gets a probability per group | Overlapping groups; you want "70% regular, 30% premium" |
 
-<details><summary><b>Check yourself:</b> You run K-means without scaling on "orders per month" (1–20) and "average spend" (100–1500 rupees). What goes wrong?</summary>
+<details><summary><b>Check yourself:</b> You run K-means without scaling on "orders per month" (1–20) and "average spend" (100–1500 dollars). What goes wrong?</summary>
 
 Distance is dominated by spend, whose numbers are a hundred times larger. Orders per month is effectively ignored and the clusters become horizontal bands of spend. Scale first.
 </details>
@@ -322,7 +322,7 @@ Distance is dominated by spend, whose numbers are a hundred times larger. Orders
 ---
 # 11. PCA: fewer columns, same picture
 
-> **Meera:** "Too many columns. Show it on one chart."
+> **Maya:** "Too many columns. Show it on one chart."
 
 **In plain words.** A rider's phone logs speed in km/h and also in miles/h. Two columns, one piece of information. **Principal component analysis (PCA)** finds new axes that capture the most spread in the data, so a few of them can stand in for many original columns.
 

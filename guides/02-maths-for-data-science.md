@@ -8,9 +8,9 @@ Notebook: [`02-maths-for-data-science.ipynb`](../02-maths-for-data-science.ipynb
 
 The linear algebra and calculus that machine learning is written in, with a first pass over probability and statistics, each tied to a question a stall owner would ask. It runs from linear systems to SVD, and from derivatives to Hessians, Taylor series and Lagrange multipliers.
 
-- **Story world:** Ras Bar, Farid's juice stall. You become his numbers person.
+- **Story world:** Fresh Press, Marco's juice stall. You become his numbers person.
 - **Before you start:** Sheet 01, and school arithmetic.
-- **Size:** 13 sections, 13 runnable code cells, 6 diagrams, 11 named mistakes, 6 self-check questions.
+- **Size:** 13 sections, 13 runnable code cells, 7 diagrams, 11 named mistakes, 6 self-check questions.
 - **Good to know:** Code checks each hand result with an assert, then repeats it with NumPy or SciPy.
 
 ## How it teaches
@@ -19,7 +19,7 @@ Ideas in this sheet follow the same steps, in this order. A small idea may skip 
 
 | Step | What you see | Why it is there |
 |---|---|---|
-| **A request** | Farid asks for something, in a yellow strip | the next idea appears only when the story needs it |
+| **A request** | Marco asks for something, in a yellow strip | the next idea appears only when the story needs it |
 | **In plain words** | the idea with no jargon, usually with an everyday comparison | you can explain it to someone else before seeing any symbol |
 | **By hand** | the same idea with numbers small enough for mental arithmetic | the formula that follows is a summary of something you already did |
 | **The formula** | the arithmetic rewritten in symbols, every symbol named | notation stops being a barrier |
@@ -32,13 +32,13 @@ Ideas in this sheet follow the same steps, in this order. A small idea may skip 
 
 ### What is worked by hand here
 
-Every formula is first an arithmetic sum with two fruits and small rupee amounts: prices from two bills, a 3-4-5 order vector, the best price on a profit curve, 10,000 bank notes through a pen test.
+Every formula is first an arithmetic sum with two fruits and small dollar amounts: prices from two bills, a 3-4-5 order vector, the best price on a profit curve, 10,000 bank notes through a pen test.
 
 ## The path through the sheet
 
-Each section opens with a request from Farid. The request is the reason the idea is needed.
+Each section opens with a request from Marco. The request is the reason the idea is needed.
 
-| # | Farid asks | Idea it leads to |
+| # | Marco asks | Idea it leads to |
 |---|---|---|
 | 1 | "Two bills, two fruits. What does each fruit cost?" | Systems of linear equations |
 | 2 | "How do I write an order as numbers?" | Vectors, norms, dot product |
@@ -96,8 +96,9 @@ The diagrams are embedded in the notebook and also stored as SVG files in [`asse
 | `02-vectors.svg` | Vector as arrow, dot product as shadow | Cosine similarity is the dot product with both lengths divided out, so only the angle remains. |
 | `03-transform.svg` | Matrix as a transformation of the unit square | The two coloured arrows are the matrix's columns: where the unit arrows land. A determinant of 0 means the square has been flattened. |
 | `04-tangent.svg` | Derivative as tangent slope | Follow the slope uphill to maximise profit. Training a model follows the slope downhill to minimise error. |
-| `05-bayes.svg` | Bayes rule as a counting tree | The real notes are so numerous that even a 2% false-alarm rate produces more flags than all the fakes do. |
-| `06-bell.svg` | Normal distribution with 68-95-99.7 bands | A value more than 3 standard deviations from the mean is rare enough to be worth a second look. |
+| `05-events.svg` | Union, intersection and complement | The box is everything that can happen. Each rule of probability measures one shaded region. |
+| `06-bayes.svg` | Bayes rule as a counting tree | The real notes are so numerous that even a 2% false-alarm rate produces more flags than all the fakes do. |
+| `07-bell.svg` | Normal distribution with 68-95-99.7 bands | A value more than 3 standard deviations from the mean is rare enough to be worth a second look. |
 
 ## Named mistakes
 

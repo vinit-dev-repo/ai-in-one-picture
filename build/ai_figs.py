@@ -73,4 +73,23 @@ def qlearn():
     return s.render(), "The same update, with a neural network in place of the table, is deep Q-learning.", "Q-learning loop"
 
 
-FIGURES = {f.__name__: f for f in [map, search, minimax, qlearn]}
+
+def nested():
+    s = Svg(W, 408, "Each field sits inside the one before it", "Four nested circles sharing a common bottom point. The largest is artificial intelligence, inside it machine learning, inside that deep learning, and innermost generative AI.")
+    cx, bottom = 230, 384
+    rings = [(128, "Artificial intelligence", "blue"), (96, "Machine learning", "teal"), (64, "Deep learning", "violet"), (32, "Generative AI", "sand")]
+    for r, name, kind in rings:
+        s.add(f'<circle cx="{cx}" cy="{bottom - r}" r="{r}" fill="{KINDS[kind][0]}" stroke="{KINDS[kind][1]}" stroke-width="1"/>')
+    for r, name, kind in rings:
+        top = bottom - 2 * r
+        s.text(cx, top + (24 if r > 32 else 36), name if r > 32 else "GenAI", size=12.5 if r > 32 else 12, weight=600, fill=INK, anchor="middle")
+    rows = [("Artificial intelligence", "any way of making a machine act intelligently", "search, game playing, rules, planning: this sheet", "blue"),
+            ("Machine learning", "the behaviour is learned from data, not written by hand", "regression, trees, clustering: sheet 04", "teal"),
+            ("Deep learning", "learning with many-layered neural networks", "vision and language: sheets 05 to 07", "violet"),
+            ("Generative AI", "deep networks that produce text, images or sound", "LLMs, RAG and agents: sheet 08", "sand")]
+    for k, (name, what, where, kind) in enumerate(rows):
+        s.box(450, 58 + k * 84, 506, 78, name, [what, where], kind)
+    return s.render(), "Generative AI is a kind of deep learning, which is a kind of machine learning, which is one part of AI. Much of AI is none of the three.", "AI, machine learning, deep learning and generative AI as nested circles"
+
+
+FIGURES = {f.__name__: f for f in [map, search, minimax, qlearn, nested]}

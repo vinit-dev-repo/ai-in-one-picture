@@ -8,9 +8,9 @@ Notebook: [`07-natural-language-processing.ipynb`](../07-natural-language-proces
 
 Text from counting to attention: tokens, bag of words, TF-IDF, Naive Bayes, embeddings, edit distance, n-gram language models, RNNs, sequence-to-sequence, attention, the transformer, subword tokens, pretrained models, and NER, POS tagging, parsing, ROUGE, negative sampling and LSH.
 
-- **Story world:** Chai Junction, Leela's online tea shop, drowning in reviews and search queries.
+- **Story world:** Tea Junction, Lena's online tea shop, drowning in reviews and search queries.
 - **Before you start:** Sheets 04 and 05.
-- **Size:** 11 sections, 11 runnable code cells, 6 diagrams, 8 named mistakes, 3 self-check questions.
+- **Size:** 11 sections, 11 runnable code cells, 8 diagrams, 8 named mistakes, 3 self-check questions.
 - **Good to know:** Uses a made-up set of 20 reviews so every number can be checked by eye. Fine-tuning code with Hugging Face is shown for reading and is not executed.
 
 ## How it teaches
@@ -19,7 +19,7 @@ Ideas in this sheet follow the same steps, in this order. A small idea may skip 
 
 | Step | What you see | Why it is there |
 |---|---|---|
-| **A request** | Leela asks for something, in a yellow strip | the next idea appears only when the story needs it |
+| **A request** | Lena asks for something, in a yellow strip | the next idea appears only when the story needs it |
 | **In plain words** | the idea with no jargon, usually with an everyday comparison | you can explain it to someone else before seeing any symbol |
 | **By hand** | the same idea with numbers small enough for mental arithmetic | the formula that follows is a summary of something you already did |
 | **The formula** | the arithmetic rewritten in symbols, every symbol named | notation stops being a barrier |
@@ -36,9 +36,9 @@ A two-review bag of words, Laplace smoothing for one word, capital-city vector a
 
 ## The path through the sheet
 
-Each section opens with a request from Leela. The request is the reason the idea is needed.
+Each section opens with a request from Lena. The request is the reason the idea is needed.
 
-| # | Leela asks | Idea it leads to |
+| # | Lena asks | Idea it leads to |
 |---|---|---|
 | 1 | "The computer cannot read. Where do we start?" | Tokens, vocabulary, bag of words, TF-IDF |
 | 2 | "Is this review happy or angry?" | Text classification: Naive Bayes, logistic regression |
@@ -46,7 +46,7 @@ Each section opens with a request from Leela. The request is the reason the idea
 | 4 | "Customers type 'chia' when they mean 'chai'." | Edit distance |
 | 5 | "Guess the next word as they type." | N-gram language models and perplexity |
 | 6 | "Word order matters: 'not good' is not 'good'." | RNNs, LSTMs and GRUs |
-| 7 | "Translate reviews from Hindi." | Sequence-to-sequence, attention, beam search, BLEU |
+| 7 | "Translate reviews from Spanish." | Sequence-to-sequence, attention, beam search, BLEU |
 | 8 | "What is this transformer everyone uses?" | Self-attention and the transformer block |
 | 9 | "Do I have to train it myself?" | Subword tokens, BERT, GPT, T5, fine-tuning |
 | 10 | "Translate the agency's jargon." | NER, POS tags, parsing, ROUGE, negative sampling, LSH |
@@ -89,9 +89,11 @@ The diagrams are embedded in the notebook and also stored as SVG files in [`asse
 | `01-pipeline.svg` | Text to numbers pipeline | Tokenise, look up, vectorise, predict. |
 | `02-embed.svg` | Word embedding space | Nearness means similar use. The same step in the same direction means the same relationship. |
 | `03-rnn.svg` | Unrolled RNN | Everything the network knows about the sentence so far must fit in h. That is its strength and its limit. |
-| `04-attention.svg` | Attention as a soft lookup | A hard lookup returns one value. Attention returns a blend, weighted by how well each key matches. |
-| `05-block.svg` | Transformer block | The two shortcuts are residual connections, the same trick that made very deep image networks trainable. |
-| `06-families.svg` | Encoder, decoder and encoder-decoder transformers | Today's large language models are decoder-only transformers. |
+| `04-beam.svg` | Beam search with a beam of two | A sentence's score is the product of its words' probabilities. Beam search carries several candidates forward so that one early choice does not decide everything. |
+| `05-attention.svg` | Attention as a soft lookup | A hard lookup returns one value. Attention returns a blend, weighted by how well each key matches. |
+| `06-heat.svg` | Attention weights as a heatmap | Darker means more attention. A bright diagonal shows the two languages keep the same word order here; reordering would bend it. |
+| `07-block.svg` | Transformer block | The two shortcuts are residual connections, the same trick that made very deep image networks trainable. |
+| `08-families.svg` | Encoder, decoder and encoder-decoder transformers | Today's large language models are decoder-only transformers. |
 
 ## Named mistakes
 

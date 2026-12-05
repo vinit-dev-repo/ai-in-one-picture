@@ -2,11 +2,11 @@
 ---
 # 6. Discrete families: counting successes
 
-> **Kiran:** "How many bad boxes in a carton of ten?"
+> **Amara:** "How many bad boxes in a carton of ten?"
 
 **In plain words.** Many counting situations have the same shape, so their distributions have names. They all start from a **Bernoulli trial**: one try with two results, success (1) with chance $p$ and failure (0) with chance $q = 1 - p$. "Success" just means the thing you are counting, here a defective box.
 
-| Family | The question it answers | Kiran's case |
+| Family | The question it answers | Amara's case |
 |---|---|---|
 | **Binomial** | how many successes in a fixed number of tries? | defective boxes in a carton of 10 |
 | **Geometric** | which try gives the first success? | which box is the first defective one |
@@ -87,7 +87,7 @@ Poisson with μ = 2: events in a stretch of time at a steady rate. P(0) = e⁻²
 ---
 # 7. Continuous families: the normal and the exponential
 
-> **Kiran:** "How often is a box under 494 grams?"
+> **Amara:** "How often is a box under 494 grams?"
 
 **In plain words.** A weight can be 499.2 or 499.23 or anything between, so no single value has a chance worth speaking of; $P(X = c) = 0$ for every $c$. Chance belongs to **ranges**. A continuous variable is described by a curve called the **probability density function (pdf)**, $f(x)$, and the chance of a range is the **area under the curve** over that range. The curve never dips below zero and the total area is 1.
 
@@ -133,7 +133,7 @@ The last row uses a fact worth remembering: for independent normals, $X \pm Y \s
 
 $$P(X \le x) \approx \Phi\!\left(\frac{x + 0.5 - np}{\sqrt{np(1-p)}}\right)$$
 
-*By hand:* 100 customers, each buys the festival box with chance 0.2. P(at most 25 buy) ≈ Φ((25.5 − 20) / 4) = Φ(1.375) = **0.915**.
+*By hand:* 100 customers, each buys the holiday box with chance 0.2. P(at most 25 buy) ≈ Φ((25.5 − 20) / 4) = Φ(1.375) = **0.915**.
 
 ## The exponential distribution
 
@@ -190,7 +190,7 @@ The binomial puts a whole bar of probability on the value 25, covering 24.5 to 2
 ---
 # 8. Two variables at once
 
-> **Kiran:** "Do big orders pay by card?"
+> **Amara:** "Do big orders pay by card?"
 
 **In plain words.** One variable at a time cannot answer a question about how two things move together. A **joint distribution** gives the chance of every *pair* of values. From it you can recover each variable alone (the **marginal**), each variable once the other is known (the **conditional**), and a single number for how they move together (**covariance**, and its unit-free version **correlation**).
 

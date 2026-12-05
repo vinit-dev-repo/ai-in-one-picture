@@ -2,13 +2,13 @@
 # Natural Language Processing in One Picture
 ## From counting words to attention and transformers
 
-**The story.** Leela sells tea online under the name **Chai Junction**. Reviews, questions and search queries pour in as plain text, and she cannot read them all. You are going to teach a computer to read for her. Each thing she asks for needs one more idea from natural language processing (NLP).
+**The story.** Lena sells tea online under the name **Tea Junction**. Reviews, questions and search queries pour in as plain text, and she cannot read them all. You are going to teach a computer to read for her. Each thing she asks for needs one more idea from natural language processing (NLP).
 
 Each idea is built the same way: **in plain words**, **by hand**, **the formula**, **the plan**, then **code** that checks the hand result. Everything runs on NumPy and scikit-learn; framework code is shown for reading.
 
-### Leela's requests (the map of this sheet)
+### Lena's requests (the map of this sheet)
 
-| # | Leela asks | Idea you need |
+| # | Lena asks | Idea you need |
 |---|---|---|
 | 1 | "The computer cannot read. Where do we start?" | Tokens, vocabulary, bag of words, TF-IDF |
 | 2 | "Is this review happy or angry?" | Text classification: Naive Bayes, logistic regression |
@@ -16,7 +16,7 @@ Each idea is built the same way: **in plain words**, **by hand**, **the formula*
 | 4 | "Customers type 'chia' when they mean 'chai'." | Edit distance |
 | 5 | "Guess the next word as they type." | N-gram language models and perplexity |
 | 6 | "Word order matters: 'not good' is not 'good'." | RNNs, LSTMs and GRUs |
-| 7 | "Translate reviews from Hindi." | Sequence-to-sequence, attention, beam search, BLEU |
+| 7 | "Translate reviews from Spanish." | Sequence-to-sequence, attention, beam search, BLEU |
 | 8 | "What is this transformer everyone uses?" | Self-attention and the transformer block |
 | 9 | "Do I have to train it myself?" | Subword tokens, BERT, GPT, T5, fine-tuning |
 | 10 | "Translate the agency's jargon." | NER, POS tags, parsing, ROUGE, negative sampling, LSH |
@@ -46,7 +46,7 @@ plt.rcParams.update({
     "lines.linewidth": 1.8, "legend.frameon": False,
 })
 
-# Leela's review box: a small, made-up set so every number can be checked by eye.
+# Lena's review box: a small, made-up set so every number can be checked by eye.
 reviews = [
     ("the tea is fresh and aromatic", 1), ("lovely fresh flavour, fast delivery", 1), ("great taste and great price", 1),
     ("aromatic and smooth, will order again", 1), ("fresh leaves, lovely aroma", 1), ("fast delivery and great packaging", 1),
@@ -62,7 +62,7 @@ print(len(texts), "reviews |", labels.sum(), "happy,", (1 - labels).sum(), "unha
 ---
 # 1. From text to numbers
 
-> **Leela:** "The computer cannot read. Where do we start?"
+> **Lena:** "The computer cannot read. Where do we start?"
 
 **In plain words.** Models do arithmetic, so text must become numbers. Three steps:
 
@@ -134,7 +134,7 @@ for w in ("fresh", "and", "aromatic"):
 ---
 # 2. Happy or angry? Text classification
 
-> **Leela:** "Is this review happy or angry?"
+> **Lena:** "Is this review happy or angry?"
 
 **In plain words.** **Naive Bayes** asks, for each word in a review: "how much more often does this word show up in happy reviews than in unhappy ones?" It multiplies those ratios together. It is called *naive* because it treats every word as independent of the others, which is false and works surprisingly well.
 
@@ -199,7 +199,7 @@ for r in new_reviews:
 ---
 # 3. Words as points in space
 
-> **Leela:** "'Fresh' and 'aromatic' mean nearly the same to me."
+> **Lena:** "'Fresh' and 'aromatic' mean nearly the same to me."
 
 **In plain words.** In a bag of words, "fresh" and "aromatic" are as unrelated as "fresh" and "broken": each just has its own slot. A **word embedding** gives every word a short vector of real numbers, placed so that words used in similar ways sit close together. The guiding idea: *you know a word by the company it keeps.*
 
@@ -207,12 +207,12 @@ for r in new_reviews:
 
 | Word | Vector |
 |---|---|
-| India | [0, 0] |
-| Delhi | [1, 0] |
+| France | [0, 0] |
+| Paris | [1, 0] |
 | Japan | [0, 1] |
 | Tokyo | [1, 1] |
 
-Delhi − India + Japan = [1, 0] − [0, 0] + [0, 1] = [1, 1] = **Tokyo**. Directions in the space carry meaning: "add capital-ness", "move to Japan". Real embeddings have hundreds of dimensions and no one names them, but the same arithmetic works.
+Paris − France + Japan = [1, 0] − [0, 0] + [0, 1] = [1, 1] = **Tokyo**. Directions in the space carry meaning: "add capital-ness", "move to Japan". Real embeddings have hundreds of dimensions and no one names them, but the same arithmetic works.
 
 **How embeddings are learned**
 
@@ -238,9 +238,9 @@ Similarity between vectors is measured with **cosine similarity** (see `02-maths
 5. List the nearest neighbours of "fresh" and of "slow".
 
 #%% code
-E = {"India": np.array([0, 0]), "Delhi": np.array([1, 0]), "Japan": np.array([0, 1]), "Tokyo": np.array([1, 1])}
-target = E["Delhi"] - E["India"] + E["Japan"]
-print("Delhi - India + Japan =", target, "->", min(E, key=lambda w: np.linalg.norm(E[w] - target)))
+E = {"France": np.array([0, 0]), "Paris": np.array([1, 0]), "Japan": np.array([0, 1]), "Tokyo": np.array([1, 1])}
+target = E["Paris"] - E["France"] + E["Japan"]
+print("Paris - France + Japan =", target, "->", min(E, key=lambda w: np.linalg.norm(E[w] - target)))
 
 present = (BoW > 0).astype(float)
 cooc = present.T @ present                                  # (word, word): reviews containing both
@@ -264,7 +264,7 @@ print("near 'slow' :", neighbours("slow"))
 ---
 # 4. Fixing typos: edit distance
 
-> **Leela:** "Customers type 'chia' when they mean 'chai'."
+> **Lena:** "Customers type 'chia' when they mean 'chai'."
 
 **In plain words.** The **edit distance** between two words is the smallest number of single-letter changes that turns one into the other. Allowed changes: insert a letter, delete a letter, replace a letter. An autocorrect suggests the dictionary word with the smallest distance, breaking ties by how common the word is.
 
@@ -307,7 +307,7 @@ for typo in ("frsh", "delivry", "aromatik", "biter"):
 ---
 # 5. Guessing the next word
 
-> **Leela:** "Guess the next word as they type."
+> **Lena:** "Guess the next word as they type."
 
 **In plain words.** A **language model** gives a probability to the next word, given the words so far. The simplest kind looks back only one word: a **bigram** model. It just counts which word followed which in the training text.
 

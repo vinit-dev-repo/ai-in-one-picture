@@ -108,5 +108,15 @@ class Svg:
     def dot(self, x, y, r=5, fill=INK, stroke=BG):
         self.add(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r}" fill="{fill}" stroke="{stroke}" stroke-width="2"/>')
 
+    def circle(self, cx, cy, r, stroke, fill=None, op=0.22, sw=1.1):
+        f = f'fill="{fill}" fill-opacity="{op}"' if fill else 'fill="none"'
+        self.add(f'<circle cx="{cx}" cy="{cy}" r="{r}" {f} stroke="{stroke}" stroke-width="{sw}"/>')
+
+    def lens(self, cx1, cx2, cy, r, fill, op=0.55):
+        """The overlap of two equal circles that sit side by side."""
+        xm = (cx1 + cx2) / 2
+        dy = (r * r - ((cx2 - cx1) / 2) ** 2) ** 0.5
+        self.add(f'<path d="M{xm} {cy - dy:.1f} A{r} {r} 0 0 1 {xm} {cy + dy:.1f} A{r} {r} 0 0 1 {xm} {cy - dy:.1f} Z" fill="{fill}" fill-opacity="{op}"/>')
+
     def render(self):
         return self.head + "".join(self.parts) + "</svg>"

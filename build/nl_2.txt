@@ -2,7 +2,7 @@
 ---
 # 6. Reading in order: recurrent networks
 
-> **Leela:** "Word order matters: 'not good' is not 'good'."
+> **Lena:** "Word order matters: 'not good' is not 'good'."
 
 **In plain words.** A **recurrent neural network (RNN)** reads one word at a time and keeps a running summary of everything read so far, called the **hidden state**. At each word it mixes the old summary with the new word to make an updated summary. The same weights are reused at every step, so it can read a sentence of any length.
 
@@ -64,11 +64,11 @@ print("bag of words sees them as identical:", (bag_of_words("fresh not stale") =
 ---
 # 7. Translation: sequence-to-sequence and attention
 
-> **Leela:** "Translate reviews from Hindi."
+> **Lena:** "Translate reviews from Spanish."
 
 **In plain words.** A **sequence-to-sequence** model has two halves. The **encoder** reads the source sentence. The **decoder** writes the translation one word at a time, each time looking at what it has written so far.
 
-**Attention** removes the bottleneck from section 6. At every word it writes, the decoder looks back over *all* the encoder's states and takes a weighted mix of them, with the largest weights on the source words most relevant right now. When writing "tea" it looks hardest at "चाय".
+**Attention** removes the bottleneck from section 6. At every word it writes, the decoder looks back over *all* the encoder's states and takes a weighted mix of them, with the largest weights on the source words most relevant right now. When writing "tea" it looks hardest at "té".
 
 **Attention, by hand.** Think of a library lookup. You have a **query** (what you are looking for), each shelf has a **key** (its label) and a **value** (its contents).
 
@@ -96,6 +96,11 @@ $Q$, $K$, $V$ hold one row per query, key and value. Dividing by $\sqrt{d_k}$ (t
 | **Beam search** | keep the best $k$ partial sentences at every step | better translations; $k$ times the work |
 | **Sampling** (temperature, top-k, top-p) | pick at random, favouring probable words | more varied; used for creative text |
 
+**Beam search, by hand.** Beam width 2. Three first words are scored; the best two survive. Each survivor is extended and the four two-word candidates are scored by multiplying probabilities; again the best two survive.
+
+#%% fig beam
+
+#%% md
 **Scoring a translation: BLEU.** Count how many of the candidate's word groups (1-grams, 2-grams, ...) also appear in a human reference, and penalise candidates that are too short.
 
 **By hand.** Candidate: "the tea is hot". Reference: "the tea is very hot".
@@ -107,6 +112,9 @@ $Q$, $K$, $V$ hold one row per query, key and value. Dividing by $\sqrt{d_k}$ (t
 BLEU is cheap and crude. It rewards word overlap, not meaning, so it is being displaced by learned metrics and human or model-based judging.
 
 #%% fig attention
+
+#%% fig heat
+
 #%% plan Attention as a function, then BLEU pieces
 1. Write softmax for rows of scores.
 2. Attention: scores = queries times keys, scale, softmax, then mix the values.
@@ -140,7 +148,7 @@ print("1-grams:", ngram_precision(cand, ref, 1), "| 2-grams:", ngram_precision(c
 ---
 # 8. The transformer
 
-> **Leela:** "What is this transformer everyone uses?"
+> **Lena:** "What is this transformer everyone uses?"
 
 **In plain words.** The transformer keeps attention and throws away recurrence. Instead of reading word by word, every word looks at every other word **at the same time**. This is **self-attention**: the queries, keys and values all come from the same sentence. Two consequences made it take over the field: it handles long-range links directly, and it trains in parallel on GPUs.
 
@@ -207,7 +215,7 @@ plt.tight_layout(); plt.show()
 ---
 # 9. Standing on pretrained models
 
-> **Leela:** "Do I have to train it myself?"
+> **Lena:** "Do I have to train it myself?"
 
 **In plain words.** No. A model is first **pretrained** on a mountain of unlabelled text with a task that needs no human labels, such as "fill in the hidden word" or "predict the next word". It learns grammar, facts and meaning along the way. You then **fine-tune** it on your small labelled set, or simply prompt it.
 
@@ -294,16 +302,16 @@ print("words after merging:", [" ".join(w) for w in split])
 ---
 # 10. The rest of the NLP toolbox
 
-> **Leela:** "The agency's proposal lists NER, POS tags, ROUGE and LSH. Translate, please."
+> **Lena:** "The agency's proposal lists NER, POS tags, ROUGE and LSH. Translate, please."
 
 **In plain words.** These are the remaining standard pieces: ways of labelling words, ways of scoring generated text, and two tricks that make large vocabularies and large collections affordable.
 
 ## Labelling the words in a sentence
 
-| Task | What it labels | "Chai Junction shipped Assam tea to Pune on Monday" |
+| Task | What it labels | "Tea Junction shipped Assam tea to Lisbon on Monday" |
 |---|---|---|
 | **Part-of-speech (POS) tagging** | the grammatical role of each word | *shipped* = verb, *tea* = noun, *to* = preposition |
-| **Named entity recognition (NER)** | spans that name real things, with a type | *Chai Junction* = organisation, *Pune* = place, *Monday* = date |
+| **Named entity recognition (NER)** | spans that name real things, with a type | *Tea Junction* = organisation, *Lisbon* = place, *Monday* = date |
 | **Dependency parsing** | which word hangs off which, as a tree | *shipped* is the root; *tea* is its object; *Assam* modifies *tea* |
 
 All three are "one label per token" problems, solved today by a pretrained transformer with a small classifier on every token. With spaCy (shown for reading, not executed):
@@ -311,7 +319,7 @@ All three are "one label per token" problems, solved today by a pretrained trans
 ```python
 import spacy
 nlp = spacy.load("en_core_web_sm")
-doc = nlp("Chai Junction shipped Assam tea to Pune on Monday")
+doc = nlp("Tea Junction shipped Assam tea to Lisbon on Monday")
 [(t.text, t.pos_, t.dep_, t.head.text) for t in doc]     # POS tag and dependency of every token
 [(e.text, e.label_) for e in doc.ents]                    # named entities
 ```
@@ -354,19 +362,19 @@ Comparing a query with every one of a million vectors is slow. **Locality-sensit
 5. Hash vectors with random planes and see that similar vectors share a bucket far more often.
 
 #%% code
-messy = "LOVED it!!! <b>Assam Gold</b> arrived in 2 days :) see https://chai.example/r/88 #fresh"
+messy = "LOVED it!!! <b>Assam Gold</b> arrived in 2 days :) see https://tea.example/r/88 #fresh"
 clean = re.sub(r"https?://\S+|<[^>]+>|#\w+", " ", messy)               # links, tags, hashtags
 clean = re.sub(r"[^a-zA-Z0-9\s]", " ", clean)                          # punctuation and emoticons
 clean = re.sub(r"\s+", " ", clean).strip().lower()
 print("cleaned:", clean)
 
-known = {"chai junction": "ORG", "assam": "PLACE", "pune": "PLACE", "darjeeling": "PLACE"}
+known = {"tea junction": "ORG", "assam": "PLACE", "lisbon": "PLACE", "darjeeling": "PLACE"}
 def toy_ner(text):
     found = [(m.group(), kind) for name, kind in known.items() for m in re.finditer(name, text, flags=re.I)]
     found += [(m.group(), "DATE") for m in re.finditer(r"\b(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day\b", text)]
-    found += [(m.group(), "MONEY") for m in re.finditer(r"₹\s?\d+", text)]
+    found += [(m.group(), "MONEY") for m in re.finditer(r"\$\s?\d+", text)]
     return found
-print("entities:", toy_ner("Chai Junction shipped Assam tea to Pune on Monday for ₹450"))
+print("entities:", toy_ner("Tea Junction shipped Assam tea to Lisbon on Monday for $45"))
 
 from sklearn.feature_extraction.text import TfidfVectorizer
 article = ["The Darjeeling first flush arrived this week.", "It is light, floral and best without milk.",

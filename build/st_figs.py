@@ -25,7 +25,7 @@ def boxplot():
     s.line(xs["q1"], y + 73, xs["q1"], y + 83, stroke=MUTED, sw=0.8)
     s.line(xs["q3"], y + 73, xs["q3"], y + 83, stroke=MUTED, sw=0.8)
     s.text((xs["q1"] + xs["q3"]) / 2, y + 98, "fourth spread = 3.5 g: the middle half of the boxes", size=12.5, fill=MUTED, anchor="middle")
-    s.text(24, 70, "Kiran's seven boxes (positions not to scale)", size=12, fill=MUTED)
+    s.text(24, 70, "Amara's seven boxes (positions not to scale)", size=12, fill=MUTED)
     return s.render(), "The box holds the middle half of the data. A value more than 1.5 fourth spreads beyond the box is shown on its own.", "Anatomy of a box plot"
 
 
@@ -150,27 +150,27 @@ def _lens(s, cx1, cx2, cy, r, fill, op=0.55):
 
 
 def venn():
-    s = Svg(W, 330, "The tray as two overlapping circles", "A Venn diagram of 20 pieces. The kaju circle holds 8, the silver-leaf circle holds 6, and 3 pieces sit in the overlap. Five are kaju only, three are leaf only, nine are neither.")
+    s = Svg(W, 330, "The tray as two overlapping circles", "A Venn diagram of 20 pieces. The dark circle holds 8, the gold-leaf circle holds 6, and 3 pieces sit in the overlap. Five are dark only, three are leaf only, nine are neither.")
     s.rect(40, 58, 560, 254, "none", "#5d6670", sw=0.8)
     s.text(54, 78, "Tray: 20 pieces", size=11.5, weight=600, fill=MUTED)
     _circle(s, 265, 190, 92, KINDS["blue"][1], BLUE_L)
     _circle(s, 385, 190, 92, SAND, SAND, op=0.16)
-    s.text(215, 90, "Kaju: 8", size=13, weight=600, fill=INK, anchor="middle")
-    s.text(440, 90, "Silver leaf: 6", size=13, weight=600, fill=INK, anchor="middle")
-    for x, n, lab in ((218, "5", "kaju only"), (325, "3", "both"), (432, "3", "leaf only")):
+    s.text(215, 90, "Dark: 8", size=13, weight=600, fill=INK, anchor="middle")
+    s.text(440, 90, "Gold leaf: 6", size=13, weight=600, fill=INK, anchor="middle")
+    for x, n, lab in ((218, "5", "dark only"), (325, "3", "both"), (432, "3", "leaf only")):
         s.text(x, 190, n, size=24, weight=600, fill=INK, anchor="middle")
         s.text(x, 210, lab, size=11.5, fill=SOFT, anchor="middle")
     s.text(86, 282, "9", size=24, weight=600, fill=INK, anchor="middle")
     s.text(86, 300, "neither", size=11.5, fill=SOFT, anchor="middle")
-    s.box(630, 58, 326, 84, "Kaju or leaf", ["5 + 3 + 3 = 11 of 20 = 0.55", "same as 0.40 + 0.30 − 0.15"], "blue")
+    s.box(630, 58, 326, 84, "Dark or leaf", ["5 + 3 + 3 = 11 of 20 = 0.55", "same as 0.40 + 0.30 − 0.15"], "blue")
     s.box(630, 152, 326, 84, "Why subtract the overlap", ["8 + 6 = 14 counts the middle 3", "twice; take them off once"], "sand")
     s.box(630, 246, 326, 66, "Neither", ["9 of 20 = 0.45 = 1 − 0.55"], "slate")
     return s.render(), "Every probability on the tray is a count of pieces in a region, divided by 20. Add the regions up and you get all 20.", "Venn diagram of the tray"
 
 
 def given():
-    s = Svg(W, 312, "Conditioning shrinks the world to one circle", "Two Venn diagrams. On the left every piece on the tray counts, and leaf is 6 of 20. On the right only the kaju circle counts, and leaf is 3 of those 8.")
-    for k, (head, sub) in enumerate((("Before: any of the 20 pieces", "P(leaf) = 6 / 20 = 0.30"), ("After you learn it is kaju: only these 8", "P(leaf | kaju) = 3 / 8 = 0.375"))):
+    s = Svg(W, 312, "Conditioning shrinks the world to one circle", "Two Venn diagrams. On the left every piece on the tray counts, and leaf is 6 of 20. On the right only the dark circle counts, and leaf is 3 of those 8.")
+    for k, (head, sub) in enumerate((("Before: any of the 20 pieces", "P(leaf) = 6 / 20 = 0.30"), ("After you learn it is dark: only these 8", "P(leaf | dark) = 3 / 8 = 0.375"))):
         x0 = 24 + k * 478
         s.rect(x0, 58, 454, 236, "none", "#5d6670", sw=0.8)
         s.text(x0 + 16, 82, head, size=13.5, weight=600, fill=INK)
@@ -187,10 +187,10 @@ def given():
         s.text((c1 + c2) / 2, cy + 7, "3", size=20, weight=600, fill=INK, anchor="middle")
         s.text(c2 + 42, cy + 7, "3", size=20, weight=600, fill=dim, anchor="middle")
         s.text(x0 + 40, 262, "9", size=20, weight=600, fill=dim, anchor="middle")
-        s.text(c1 - 60, 104, "kaju", size=12, fill=SOFT, anchor="middle")
+        s.text(c1 - 60, 104, "dark", size=12, fill=SOFT, anchor="middle")
         s.text(c2 + 60, 104, "leaf", size=12, fill=SOFT if k == 0 else MUTED, anchor="middle")
         s.text(x0 + 438, 280, sub, size=13.5, weight=600, fill=SAND, anchor="end")
-    return s.render(), "P(leaf | kaju) is the overlap as a share of the kaju circle. Everything outside that circle has stopped mattering.", "Conditional probability on a Venn diagram"
+    return s.render(), "P(leaf | dark) is the overlap as a share of the dark circle. Everything outside that circle has stopped mattering.", "Conditional probability on a Venn diagram"
 
 
 def apart():
@@ -219,26 +219,26 @@ def apart():
 
 
 def cooks():
-    s = Svg(W, 322, "Bayes drawn to scale: whose strip is bigger?", "A square split 60 to 40 between Asha and Bala. A thin strip along the bottom marks underweight boxes: 2 percent of Asha's part and 5 percent of Bala's. Enlarged, the strip is 12 Asha boxes and 20 Bala boxes.")
+    s = Svg(W, 322, "Bayes drawn to scale: whose strip is bigger?", "A square split 60 to 40 between Ana and Ben. A thin strip along the bottom marks underweight boxes: 2 percent of Ana's part and 5 percent of Ben's. Enlarged, the strip is 12 Ana boxes and 20 Ben boxes.")
     x, y, a = 50, 78, 200
     s.add(f'<rect x="{x}" y="{y}" width="{a * 0.6}" height="{a}" fill="{KINDS["blue"][0]}" stroke="{KINDS["blue"][1]}" stroke-width="0.9"/>')
     s.add(f'<rect x="{x + a * 0.6}" y="{y}" width="{a * 0.4}" height="{a}" fill="{KINDS["teal"][0]}" stroke="{KINDS["teal"][1]}" stroke-width="0.9"/>')
     s.add(f'<rect x="{x}" y="{y + a * 0.98}" width="{a * 0.6}" height="{a * 0.02}" fill="{ROSE}"/>')
     s.add(f'<rect x="{x + a * 0.6}" y="{y + a * 0.95}" width="{a * 0.4}" height="{a * 0.05}" fill="{ROSE}"/>')
-    s.text(x + 60, y + 90, "Asha", size=14, weight=600, fill=INK, anchor="middle")
+    s.text(x + 60, y + 90, "Ana", size=14, weight=600, fill=INK, anchor="middle")
     s.text(x + 60, y + 110, "60% of boxes", size=12, fill=SOFT, anchor="middle")
-    s.text(x + 160, y + 90, "Bala", size=14, weight=600, fill=INK, anchor="middle")
+    s.text(x + 160, y + 90, "Ben", size=14, weight=600, fill=INK, anchor="middle")
     s.text(x + 160, y + 110, "40%", size=12, fill=SOFT, anchor="middle")
-    s.text(x, y + a + 20, "rose strip = underweight: 2% of Asha's, 5% of Bala's", size=11.5, fill=MUTED)
+    s.text(x, y + a + 20, "rose strip = underweight: 2% of Ana's, 5% of Ben's", size=11.5, fill=MUTED)
     s.arrow([(x + a + 8, y + a - 5), (330, y + a - 5), (330, 170), (398, 170)])
     s.text(400, 122, "The underweight strip, enlarged: 32 boxes in every 1,000", size=13.5, weight=600, fill=INK)
     bx, bw = 400, 556
     s.add(f'<rect x="{bx}" y="140" width="{bw * 12 / 32}" height="60" fill="{KINDS["blue"][0]}" stroke="{ROSE}" stroke-width="1.1"/>')
     s.add(f'<rect x="{bx + bw * 12 / 32}" y="140" width="{bw * 20 / 32}" height="60" fill="{KINDS["teal"][0]}" stroke="{ROSE}" stroke-width="1.1"/>')
-    s.text(bx + bw * 6 / 32, 176, "Asha: 12", size=14, weight=600, fill=INK, anchor="middle")
-    s.text(bx + bw * 22 / 32, 176, "Bala: 20", size=14, weight=600, fill=INK, anchor="middle")
-    s.text(400, 232, "P(Bala | underweight) = 20 / 32 = 0.625", size=14, weight=600, fill=SAND)
-    s.text(400, 256, "Bala's column is narrower, but his strip is two and a half times as tall.", size=12.5, fill=SOFT)
+    s.text(bx + bw * 6 / 32, 176, "Ana: 12", size=14, weight=600, fill=INK, anchor="middle")
+    s.text(bx + bw * 22 / 32, 176, "Ben: 20", size=14, weight=600, fill=INK, anchor="middle")
+    s.text(400, 232, "P(Ben | underweight) = 20 / 32 = 0.625", size=14, weight=600, fill=SAND)
+    s.text(400, 256, "Ben's column is narrower, but his strip is two and a half times as tall.", size=12.5, fill=SOFT)
     return s.render(), "Bayes' rule compares areas: each cook's share of the boxes times that cook's underweight rate.", "Bayes rule as areas of a square"
 
 

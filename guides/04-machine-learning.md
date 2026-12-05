@@ -8,9 +8,9 @@ Notebook: [`04-machine-learning.ipynb`](../04-machine-learning.ipynb)
 
 Classical machine learning end to end: preparing data, regression, classification, evaluation, diagnosis, trees and ensembles, clustering, PCA, anomaly detection, recommenders, reinforcement learning, shipping a model, and SMOTE, AdaBoost and matrix factorisation.
 
-- **Story world:** QuickBite, a food-delivery app. You are its first machine learning engineer and Meera is your manager.
+- **Story world:** QuickBite, a food-delivery app. You are its first machine learning engineer and Maya is your manager.
 - **Before you start:** Sheets 01 to 03.
-- **Size:** 18 sections, 31 runnable code cells, 15 diagrams, 10 named mistakes, 19 self-check questions.
+- **Size:** 18 sections, 31 runnable code cells, 17 diagrams, 10 named mistakes, 19 self-check questions.
 - **Good to know:** The longest sheet. One synthetic order book runs through every section. XGBoost is optional; the notebook runs without it.
 
 ## How it teaches
@@ -19,7 +19,7 @@ Ideas in this sheet follow the same steps, in this order. A small idea may skip 
 
 | Step | What you see | Why it is there |
 |---|---|---|
-| **A request** | Meera asks for something, in a yellow strip | the next idea appears only when the story needs it |
+| **A request** | Maya asks for something, in a yellow strip | the next idea appears only when the story needs it |
 | **In plain words** | the idea with no jargon, usually with an everyday comparison | you can explain it to someone else before seeing any symbol |
 | **By hand** | the same idea with numbers small enough for mental arithmetic | the formula that follows is a summary of something you already did |
 | **The formula** | the arithmetic rewritten in symbols, every symbol named | notation stops being a barrier |
@@ -36,9 +36,9 @@ Three orders on a line, one gradient-descent step, a 100-order confusion matrix,
 
 ## The path through the sheet
 
-Each section opens with a request from Meera. The request is the reason the idea is needed.
+Each section opens with a request from Maya. The request is the reason the idea is needed.
 
-| # | Meera asks | Idea it leads to |
+| # | Maya asks | Idea it leads to |
 |---|---|---|
 | 1 | "What can ML even do for us?" | The three kinds of learning |
 | 2 | "Here is our order data. Is it usable?" | Splitting, scaling, encoding, pipelines |
@@ -123,15 +123,17 @@ The diagrams are embedded in the notebook and also stored as SVG files in [`asse
 | `04-bowl.svg` | Gradient descent on a cost curve | Each step moves against the slope. The slope shrinks near the bottom, so the steps shrink too, even with a fixed learning rate. |
 | `05-sigmoid.svg` | Sigmoid curve with decision boundary | Large positive scores flatten towards 1, large negative scores towards 0. The threshold 0.5 can be moved (section 6). |
 | `06-confusion.svg` | Confusion matrix with precision and recall | Precision looks down a column (the alarms). Recall looks across a row (the truly late orders). |
-| `07-diagnose.svg` | Bias and variance diagnosis flow | Two gaps tell you what is wrong: baseline to training (bias) and training to validation (variance). |
-| `08-tree.svg` | Decision tree split with entropy | A split is good when the groups underneath are less mixed than the group above. |
-| `09-ensembles.svg` | Bagging versus boosting | Bagging mainly cuts variance (jumpiness). Boosting mainly cuts bias (systematic misses). |
-| `10-network.svg` | Neural network layers | Every line is a weight. Training adjusts all of them at once with gradient descent and backpropagation. |
-| `11-kmeans.svg` | K-means loop | Each round can only lower the average distance to the centres, so the loop always ends. |
-| `12-bell.svg` | Bell curve with anomaly thresholds | The flagged zones are where the density p(x) falls below the threshold epsilon: more than 3 standard deviations from the mean here. |
-| `13-recommender.svg` | Recommender rating and retrieval-ranking | The prediction is a dot product again. Retrieval keeps the expensive ranking model away from most of the catalogue. |
-| `14-rl.svg` | Reinforcement learning loop and street example | The policy is the row of arrows: one best action per state. Q-values are how it is found. |
-| `15-lifecycle.svg` | Machine learning project lifecycle | Most of the work after launch is in the loop at the bottom. The engineering around it is called MLOps. |
+| `07-prvenn.svg` | Precision and recall as a Venn diagram | Both metrics have the same top line, the overlap. They differ only in which circle they divide by. |
+| `08-diagnose.svg` | Bias and variance diagnosis flow | Two gaps tell you what is wrong: baseline to training (bias) and training to validation (variance). |
+| `09-darts.svg` | Bias and variance targets | The centre is the truth. Each dot is the same model trained on a different sample of data. |
+| `10-tree.svg` | Decision tree split with entropy | A split is good when the groups underneath are less mixed than the group above. |
+| `11-ensembles.svg` | Bagging versus boosting | Bagging mainly cuts variance (jumpiness). Boosting mainly cuts bias (systematic misses). |
+| `12-network.svg` | Neural network layers | Every line is a weight. Training adjusts all of them at once with gradient descent and backpropagation. |
+| `13-kmeans.svg` | K-means loop | Each round can only lower the average distance to the centres, so the loop always ends. |
+| `14-bell.svg` | Bell curve with anomaly thresholds | The flagged zones are where the density p(x) falls below the threshold epsilon: more than 3 standard deviations from the mean here. |
+| `15-recommender.svg` | Recommender rating and retrieval-ranking | The prediction is a dot product again. Retrieval keeps the expensive ranking model away from most of the catalogue. |
+| `16-rl.svg` | Reinforcement learning loop and street example | The policy is the row of arrows: one best action per state. Q-values are how it is found. |
+| `17-lifecycle.svg` | Machine learning project lifecycle | Most of the work after launch is in the loop at the bottom. The engineering around it is called MLOps. |
 
 ## Named mistakes
 

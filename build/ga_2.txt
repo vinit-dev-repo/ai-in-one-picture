@@ -2,9 +2,9 @@
 ---
 # 5. Hallucination and grounding
 
-> **Seema:** "It made up a warranty policy!"
+> **Sofia:** "It made up a warranty policy!"
 
-**In plain words.** A model that has never seen GharTech's manual will still answer a question about GharTech's warranty, because producing a plausible-sounding answer is what it does. A fluent answer with no basis is called a **hallucination**.
+**In plain words.** A model that has never seen HomeTech's manual will still answer a question about HomeTech's warranty, because producing a plausible-sounding answer is what it does. A fluent answer with no basis is called a **hallucination**.
 
 | Why it happens | Cure |
 |---|---|
@@ -20,7 +20,7 @@
 ---
 # 6. Embeddings and vector search
 
-> **Seema:** "Find the right page of the manual."
+> **Sofia:** "Find the right page of the manual."
 
 **In plain words.** An **embedding model** turns a piece of text into a list of numbers, a vector, placed so that texts with similar *meaning* get similar vectors. "How long is the guarantee?" and "warranty period" share no words and still land close together. To search, embed the question and find the stored texts whose vectors point in the most similar direction.
 
@@ -68,7 +68,7 @@ manual = [
     {"id": "P5", "text": "Refunds are paid to the original payment method within 7 working days of pickup."},
     {"id": "P6", "text": "Installation of air conditioners and water purifiers is free within city limits."},
     {"id": "P7", "text": "A service engineer visit can be booked on the app or by calling the helpline."},
-    {"id": "P8", "text": "Engineer visits under warranty are free; outside warranty a visit fee of Rs 400 applies."},
+    {"id": "P8", "text": "Engineer visits under warranty are free; outside warranty a visit fee of $400 applies."},
     {"id": "P9", "text": "To claim warranty, keep the invoice and the serial number on the product label."},
     {"id": "P10", "text": "Extended warranty for two more years can be bought within 90 days of purchase."},
 ]
@@ -92,7 +92,7 @@ print(vector_search("How long is the warranty on a refrigerator compressor?"))
 ---
 # 7. Retrieval-augmented generation (RAG)
 
-> **Seema:** "Answer from our manual, and say where from."
+> **Sofia:** "Answer from our manual, and say where from."
 
 **In plain words.** **RAG** is an open-book exam. Instead of hoping the model remembers, you look up the relevant passages first and hand them to the model along with the question. The model's job becomes reading and answering, with the sources in front of it.
 
@@ -158,7 +158,7 @@ for question in ["Is the engineer visit free if my mixer is under warranty?", "D
 ---
 # 8. Better retrieval, and measuring it
 
-> **Seema:** "Retrieval misses things."
+> **Sofia:** "Retrieval misses things."
 
 **In plain words.** Meaning-based search is weak on exact strings: a model number, an error code, a person's name. Old-fashioned keyword search is strong on exactly those and weak on paraphrase. **Hybrid search** runs both and merges the two rankings. A **reranker** then takes the merged shortlist and scores each candidate against the question more carefully.
 
@@ -200,6 +200,8 @@ Add each only when a measured failure calls for it.
 | **MRR** | how near the top is the first relevant passage, on average? |
 | **Faithfulness** (of the answer) | is every claim in the answer supported by the retrieved text? |
 | **Answer relevance** | does the answer address the question asked? |
+
+#%% fig relevant
 
 #%% fig hybrid
 #%% md
@@ -259,7 +261,7 @@ print("missed by hybrid:", [q for q, wanted in test_set if not set(hybrid(q)[:3]
 ---
 # 9. Tools: letting the model act
 
-> **Seema:** "Let it check an order."
+> **Sofia:** "Let it check an order."
 
 **In plain words.** A model can only write text. **Tool use** (also called **function calling**) lets it ask *your program* to do something: look up an order, run a calculation, search the web. You describe each tool to the model. When it needs one, instead of an answer it writes a structured request, "call `get_order` with order id 1042". Your code runs the function and hands the result back. The model then writes its answer using that result.
 
@@ -330,7 +332,7 @@ print("a bad call is refused:", run_tool({"name": "delete_everything", "argument
 ---
 # 10. Agents
 
-> **Seema:** "Let it handle a whole case by itself."
+> **Sofia:** "Let it handle a whole case by itself."
 
 **In plain words.** An **agent** is a model running in a loop with tools. It looks at the goal and what it knows so far, decides the next step, takes it, looks at what came back, and decides again, until the job is done or a limit is hit. Section 9 was one turn of that loop.
 
@@ -421,7 +423,7 @@ for goal in ["Is order 2077 still under warranty?", "Is order 1042 still under w
 ---
 # 11. Prompt, retrieve, or fine-tune?
 
-> **Seema:** "Should we train our own?"
+> **Sofia:** "Should we train our own?"
 
 **In plain words.** There are three ways to make a general model do your job. Try them in this order, and move down only when the one above has measurably run out.
 
@@ -462,7 +464,7 @@ assert (W + B @ A).shape == W.shape
 ---
 # 12. Evaluation and safety
 
-> **Seema:** "Is it safe to put in front of customers?"
+> **Sofia:** "Is it safe to put in front of customers?"
 
 **Evaluation.** You cannot improve what you do not measure, and with language there is no single right answer to compare against.
 

@@ -7,7 +7,7 @@ $z = 0$, because the sigmoid of 0 is 0.5. The order sits exactly on the decision
 ---
 # 6. Is the classifier any good?
 
-> **Meera:** "Your model is 90% accurate. Is that good?"
+> **Maya:** "Your model is 90% accurate. Is that good?"
 
 **The story.** Out of 100 orders, 10 were late. A lazy model that says "on time" for every order is right 90 times out of 100, and catches **zero** late orders. Would you ship it?
 
@@ -30,6 +30,9 @@ This table is the **confusion matrix**.
 | **F1** | One number balancing the two | 2PR / (P + R) | 0.9 / 1.35 = 0.67 |
 
 #%% fig confusion
+
+#%% fig prvenn
+
 #%% md
 **Why F1 and not a plain average?** A model with precision 1.0 and recall 0.02 is useless, yet the plain average is 0.51. F1 (the harmonic mean) stays close to the *smaller* number: 0.04 here. Both must be good for F1 to be good.
 
@@ -38,7 +41,7 @@ This table is the **confusion matrix**.
 | Lean towards | When a miss is... | Example |
 |---|---|---|
 | **Recall** | costly | Missing a late order means an angry customer and a refund |
-| **Precision** | cheap, but a false alarm is costly | Each alarm sends a ₹50 apology voucher |
+| **Precision** | cheap, but a false alarm is costly | Each alarm sends a &#36;50 apology voucher |
 
 **The threshold is a dial.** Predicting "late" at probability ≥ 0.5 is only a default. Lower the threshold and you catch more late orders (recall up) with more false alarms (precision down). Raise it and the opposite happens.
 
@@ -72,7 +75,7 @@ print(confusion_matrix(yl_val, late_model.predict(X_val)))
 print(classification_report(yl_val, late_model.predict(X_val), target_names=["on time", "late"]))
 
 #%% md
-**Question the plot answers:** if Meera wants to catch at least 97% of late orders, what threshold do we need, and what precision do we pay for it?
+**Question the plot answers:** if Maya wants to catch at least 97% of late orders, what threshold do we need, and what precision do we pay for it?
 
 #%% plan Turn the threshold dial
 1. Try 97 thresholds between 0.02 and 0.98.
@@ -116,7 +119,7 @@ It almost never raises a false alarm, and it misses 90% of the fraud. It is trus
 ---
 # 7. Diagnosing a model: what to try next
 
-> **Meera:** "It is still not good enough. What do we try next?"
+> **Maya:** "It is still not good enough. What do we try next?"
 
 **In plain words.** Do not guess. Compare two numbers, the error on the training set and the error on the validation set, against a **baseline** such as human-level performance or a simple rule.
 
@@ -133,6 +136,9 @@ It almost never raises a false alarm, and it misses 90% of the fraud. It is trus
 - Gap from training to validation: 9 points. **Variance is the problem.**
 
 #%% fig diagnose
+
+#%% fig darts
+
 #%% md
 **What each fix actually fixes**
 

@@ -129,4 +129,22 @@ def ladder():
     return s.render(), "Most assistants that work well are a good prompt plus retrieval plus a few tools.", "Prompting, RAG, tools, fine-tuning ladder"
 
 
-FIGURES = {f.__name__: f for f in [nexttoken, prompt, rag, hybrid, tools, agent, ladder]}
+
+def relevant():
+    s = Svg(W, 330, "Retrieval scored as an overlap", "A Venn diagram. One circle holds the 4 passages that should be found for a question, the other the 5 passages the search returned. They share 3. One relevant passage was missed and two returned passages are noise.")
+    s.rect(40, 58, 560, 254, "none", "#5d6670", sw=0.8)
+    s.text(54, 300, "all passages in the manual", size=11.5, weight=600, fill=MUTED)
+    s.circle(265, 190, 92, KINDS["blue"][1], "#338ced")
+    s.circle(385, 190, 92, SAND, SAND, op=0.16)
+    s.text(215, 90, "Should be found: 4", size=13, weight=600, fill=INK, anchor="middle")
+    s.text(440, 90, "Retrieved (top 5)", size=13, weight=600, fill=INK, anchor="middle")
+    for x, n, lab in ((218, "1", "missed"), (325, "3", "found"), (432, "2", "noise")):
+        s.text(x, 190, n, size=24, weight=600, fill=INK, anchor="middle")
+        s.text(x, 210, lab, size=11.5, fill=SOFT, anchor="middle")
+    s.box(630, 58, 326, 84, "Recall@5 = 3 / 4 = 0.75", ["overlap ÷ what should be found", "a miss here cannot be fixed later"], "blue")
+    s.box(630, 152, 326, 84, "Precision@5 = 3 / 5 = 0.60", ["overlap ÷ what was retrieved", "noise costs tokens and distracts"], "sand")
+    s.box(630, 246, 326, 66, "Raise k", ["recall rises, precision falls: rerank to fix"], "slate")
+    return s.render(), "The model can only answer from what was retrieved, so recall comes first. Reranking then removes the noise.", "Recall and precision of retrieval as a Venn diagram"
+
+
+FIGURES = {f.__name__: f for f in [nexttoken, prompt, rag, hybrid, tools, agent, ladder, relevant]}

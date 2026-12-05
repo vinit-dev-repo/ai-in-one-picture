@@ -2,7 +2,7 @@
 ---
 # 9. From sample to population: sampling distributions
 
-> **Kiran:** "I weighed 16 boxes. How far off can the average be?"
+> **Amara:** "I weighed 16 boxes. How far off can the average be?"
 
 **In plain words.** A **statistic** is any number you compute from a sample: the mean, the variance, the largest value. Before you take the sample you do not know what it will be, so a statistic is itself a random variable, and it has its own distribution, called its **sampling distribution**. That distribution tells you how much the statistic would change if you repeated the whole study. It is the bridge from "what I saw" to "what is true".
 
@@ -56,7 +56,7 @@ plt.tight_layout(); plt.show()
 ---
 # 10. Point estimation: the best single guess
 
-> **Kiran:** "Give me your best single guess."
+> **Amara:** "Give me your best single guess."
 
 **In plain words.** The true value you are after (the real mean weight, the real share of customers who like the new box) is a **parameter**, written $\theta$. It is fixed but unknown. An **estimator** $\hat{\theta}$ is a recipe that turns a sample into a guess; the number it produces for your particular sample is the **estimate**.
 
@@ -86,7 +86,7 @@ An estimator is **unbiased** if $E(\hat{\theta}) = \theta$. Among unbiased estim
 *By hand:* customers in five ten-minute slots: 3, 5, 4, 6, 2. For a Poisson the likelihood peaks at the sample mean: $\hat{\mu} = 20 / 5 = 4$. For the exponential above it peaks at $\hat{\lambda} = 1/\bar{x}$, the same answer the method of moments gave. The two recipes often agree and sometimes do not.
 
 **MAP: maximum likelihood with a prior opinion.** If you held a belief about $\theta$ before seeing data, Bayes' rule combines the two: posterior ∝ likelihood × prior. The **maximum a posteriori (MAP)** estimate is the peak of the posterior.
-*By hand:* 7 of 10 tasters liked a new sweet. Maximum likelihood says 0.70. Suppose Kiran's prior is "probably near half", a Beta(2, 2). The posterior is Beta(2 + 7, 2 + 3) = Beta(9, 5), whose peak is (9 − 1) / (9 + 5 − 2) = **0.667**. The prior pulls the estimate towards 0.5, and its pull fades as data accumulates. In machine learning this is exactly what regularisation does.
+*By hand:* 7 of 10 tasters liked a new sweet. Maximum likelihood says 0.70. Suppose Amara's prior is "probably near half", a Beta(2, 2). The posterior is Beta(2 + 7, 2 + 3) = Beta(9, 5), whose peak is (9 − 1) / (9 + 5 − 2) = **0.667**. The prior pulls the estimate towards 0.5, and its pull fades as data accumulates. In machine learning this is exactly what regularisation does.
 
 #%% plan Test the recipes
 1. Draw 20,000 samples of size 5 from a population with variance 16; compute the variance both ways on each.
@@ -124,7 +124,7 @@ Possibly the biased one. MSE adds variance and squared bias, so a small bias can
 ---
 # 11. Confidence intervals: a range you can trust
 
-> **Kiran:** "Now give me a range I can trust."
+> **Amara:** "Now give me a range I can trust."
 
 **In plain words.** A single guess is almost certainly a little wrong, and it does not say by how much. A **confidence interval** is a guess with its uncertainty attached: "between 500.2 and 502.2 grams". The recipe is always
 
@@ -211,7 +211,7 @@ Four times. The width is proportional to 1/√n, so halving it needs n to grow b
 ---
 # 12. Hypothesis testing: is it real or is it luck?
 
-> **Kiran:** "Is the machine really set to 500?"
+> **Amara:** "Is the machine really set to 500?"
 
 **In plain words.** A hypothesis test is a court trial for a claim. The **null hypothesis** $H_0$ is the "nothing is going on" claim, assumed true unless the evidence is overwhelming: the machine is set to 500. The **alternative** $H_a$ is what you would conclude instead: it is not. As in court, the verdict is "reject $H_0$" or "fail to reject $H_0$", never "$H_0$ is proved". Lack of evidence against a claim is not evidence for it.
 
@@ -299,7 +299,7 @@ A large p-value means the data is compatible with 500; it is also compatible wit
 ---
 # 13. Comparing groups
 
-> **Kiran:** "Did the new display sell more?"
+> **Amara:** "Did the new display sell more?"
 
 **In plain words.** Most real questions compare things: before and after, version A and version B, three recipes. The logic stays the same (difference divided by its standard error); what changes is how the standard error is built. The first thing to settle is whether the two sets of numbers are **paired** (the same shops measured twice) or **independent** (different shops).
 
@@ -389,7 +389,7 @@ print("chance of at least one false alarm in 20 independent tests:", r(1 - 0.95*
 #%% md
 **Read the output.** The paired test finds the display effect (p ≈ 0.02). The same twelve numbers treated as two unrelated groups give a p-value near 0.6, because shop-to-shop variation swamps a 3-unit change. And peeking every day turns a 5% false-alarm rate into something several times larger.
 
-<details><summary><b>Check yourself:</b> ANOVA on five recipes gives p = 0.01. Can Kiran conclude recipe 3 is the best?</summary>
+<details><summary><b>Check yourself:</b> ANOVA on five recipes gives p = 0.01. Can Amara conclude recipe 3 is the best?</summary>
 
 No. ANOVA says only that not all five means are equal. To find which differ she needs follow-up pairwise comparisons, with a correction for doing several tests.
 </details>
@@ -397,7 +397,7 @@ No. ANOVA says only that not all five means are equal. To find which differ she 
 ---
 # 14. Simple linear regression
 
-> **Kiran:** "Do leaflets bring sales?"
+> **Amara:** "Do leaflets bring sales?"
 
 **In plain words.** Regression draws the straight line that best follows a cloud of points, so you can say how much $y$ changes when $x$ goes up by one, and predict $y$ for a new $x$. Statistics adds what the machine learning sheet left out: how *sure* you can be of that slope.
 
@@ -447,7 +447,7 @@ Testing $H_0$: $\beta_1 = 0$ asks "is there any straight-line relationship at al
 
 Regression is used to measure how much a predictor contributes, to predict the average response at a given $x$, and to attach an uncertainty to that prediction.
 
-> **Named mistake: The Long Reach.** Using the line far outside the range of $x$ you observed (**extrapolation**). Kiran saw 100 to 500 leaflets. The line says nothing reliable about 5,000; the town may run out of people long before that. A second trap is reading the slope as cause and effect: leaflets and sales may both rise in festival weeks.
+> **Named mistake: The Long Reach.** Using the line far outside the range of $x$ you observed (**extrapolation**). Amara saw 100 to 500 leaflets. The line says nothing reliable about 5,000; the town may run out of people long before that. A second trap is reading the slope as cause and effect: leaflets and sales may both rise in festival weeks.
 
 #%% plan Fit, then ask how sure
 1. Compute Sxx, Syy and Sxy, and from them the slope and intercept.
@@ -487,7 +487,7 @@ No. R² measures how tightly the points hug the line, not how steep the line is.
 ---
 # 15. Chi-square tests: counts in categories
 
-> **Kiran:** "Do young and old customers choose differently?"
+> **Amara:** "Do young and old customers choose differently?"
 
 **In plain words.** When the data is counts in categories (flavours, age groups) there are no means to compare. The **chi-square test** compares the counts you **observed** with the counts you would **expect** if the null hypothesis were true. Big gaps, relative to what was expected, are evidence against it.
 
@@ -547,7 +547,7 @@ Every count is 10 times larger, so every (observed − expected)²/expected term
 ---
 # 16. Measuring information
 
-> **Kiran:** "How surprising is this, in one number?"
+> **Amara:** "How surprising is this, in one number?"
 
 **In plain words.** Three quantities from information theory turn up throughout machine learning. They are all averages of "surprise", where the surprise of an event with probability $p$ is $-\log_2 p$ bits: certain events carry no surprise, rare ones a lot.
 

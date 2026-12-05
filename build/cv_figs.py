@@ -134,4 +134,26 @@ def patches():
     return s.render(), "No convolutions: the network learns which patches matter to each other through attention.", "Vision transformer patches"
 
 
-FIGURES = {f.__name__: f for f in [pixels, conv, cnn, residual, detect, patches]}
+
+def morph():
+    s = Svg(W, 290, "Erosion shrinks, dilation grows, opening removes specks", "Four pixel grids. The original has a five by five white block and one stray white pixel. Erosion leaves a three by three block and no stray pixel. Dilation makes a seven by seven block and enlarges the stray pixel. Opening returns the five by five block without the stray pixel.")
+    n = 9
+    orig = [[1 if 2 <= r <= 6 and 2 <= c <= 6 else 0 for c in range(n)] for r in range(n)]
+    orig[0][8] = 1
+    def near(g, r, c): return [g[i][j] if 0 <= i < n and 0 <= j < n else None for i in (r - 1, r, r + 1) for j in (c - 1, c, c + 1)]
+    erode = lambda g: [[int(all(v == 1 for v in near(g, r, c))) for c in range(n)] for r in range(n)]
+    dilate = lambda g: [[int(any(v == 1 for v in near(g, r, c))) for c in range(n)] for r in range(n)]
+    grids = [("Original", "a block and a stray speck", orig), ("Erosion", "keep a pixel only if the stamp fits", erode(orig)),
+             ("Dilation", "switch on anything the stamp touches", dilate(orig)), ("Opening", "erode, then dilate", dilate(erode(orig)))]
+    for k, (name, words, g) in enumerate(grids):
+        x0, y0, c = 56 + k * 232, 70, 16
+        for r in range(n):
+            for j in range(n):
+                on = g[r][j]
+                s.add(f'<rect x="{x0 + j * c}" y="{y0 + r * c}" width="{c}" height="{c}" fill="{"#efefef" if on else "#2f3338"}" stroke="#262626" stroke-width="1"/>')
+        s.text(x0 + 72, 240, name, size=13.5, weight=600, fill=INK, anchor="middle")
+        s.text(x0 + 72, 260, words, size=11.5, fill=SOFT, anchor="middle")
+    return s.render(), "The stamp here is a 3 by 3 square. Opening is the standard way to clean a mask without changing the size of what remains.", "Erosion, dilation and opening on a pixel grid"
+
+
+FIGURES = {f.__name__: f for f in [pixels, conv, cnn, residual, detect, patches, morph]}

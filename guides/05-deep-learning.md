@@ -8,9 +8,9 @@ Notebook: [`05-deep-learning.ipynb`](../05-deep-learning.ipynb)
 
 Neural networks from one neuron to a trained digit reader: layers, activations, forward and backward propagation, optimisers, initialisation, regularisation, tuning, the family of architectures, and warm-up schedules, 1D convolution, embeddings and VAEs.
 
-- **Story world:** A postal sorting office. Mr. Rao wants a machine that reads handwritten PIN digits.
+- **Story world:** A postal sorting office. Mr. Rossi wants a machine that reads handwritten postal-code digits.
 - **Before you start:** Sheets 01, 02 and 04.
-- **Size:** 16 sections, 13 runnable code cells, 6 diagrams, 8 named mistakes, 3 self-check questions.
+- **Size:** 16 sections, 13 runnable code cells, 7 diagrams, 8 named mistakes, 3 self-check questions.
 - **Good to know:** The network is written from scratch in NumPy, including backpropagation with a gradient check, so nothing is hidden. PyTorch and Keras versions are shown for reading and are not executed.
 
 ## How it teaches
@@ -19,7 +19,7 @@ Ideas in this sheet follow the same steps, in this order. A small idea may skip 
 
 | Step | What you see | Why it is there |
 |---|---|---|
-| **A request** | Rao asks for something, in a yellow strip | the next idea appears only when the story needs it |
+| **A request** | Rossi asks for something, in a yellow strip | the next idea appears only when the story needs it |
 | **In plain words** | the idea with no jargon, usually with an everyday comparison | you can explain it to someone else before seeing any symbol |
 | **By hand** | the same idea with numbers small enough for mental arithmetic | the formula that follows is a summary of something you already did |
 | **The formula** | the arithmetic rewritten in symbols, every symbol named | notation stops being a barrier |
@@ -36,9 +36,9 @@ One neuron on two pixels, a three-neuron XOR network, a one-weight backpropagati
 
 ## The path through the sheet
 
-Each section opens with a request from Rao. The request is the reason the idea is needed.
+Each section opens with a request from Rossi. The request is the reason the idea is needed.
 
-| # | Rao asks | Idea it leads to |
+| # | Rossi asks | Idea it leads to |
 |---|---|---|
 | 1 | "What is the smallest piece of this machine?" | The neuron |
 | 2 | "One neuron keeps failing on a simple pattern." | Hidden layers and non-linearity |
@@ -101,7 +101,8 @@ The diagrams are embedded in the notebook and also stored as SVG files in [`asse
 | `03-backprop.svg` | Forward and backward passes | Backpropagation reuses the values saved on the way forward, which is why one backward pass costs about the same as one forward pass. |
 | `04-minibatch.svg` | Mini-batch training loop | Many cheap, slightly noisy steps beat one expensive exact step. |
 | `05-dropout.svg` | Dropout | No unit can depend on a particular partner, so each one has to carry useful information itself. |
-| `06-families.svg` | Neural network architecture families | Choosing an architecture is choosing which structure in the data to build in instead of learn. |
+| `06-lrate.svg` | Learning rate too small, right, too large | The curve is the loss and the dots are successive weights. Tune the learning rate before anything else. |
+| `07-families.svg` | Neural network architecture families | Choosing an architecture is choosing which structure in the data to build in instead of learn. |
 
 ## Named mistakes
 

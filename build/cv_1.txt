@@ -2,13 +2,13 @@
 # Computer Vision in One Picture
 ## From pixels to convolution, CNNs, detection and vision transformers
 
-**The story.** Hari runs a plant nursery and wants an app, **LeafLens**, that looks at photos: recognise a flower, read the handwritten price tags on the pots, find every pot in a picture of a shelf. Each request needs one more idea from computer vision.
+**The story.** Hana runs a plant nursery and wants an app, **LeafLens**, that looks at photos: recognise a flower, read the handwritten price tags on the pots, find every pot in a picture of a shelf. Each request needs one more idea from computer vision.
 
 Each idea is built the same way: **in plain words**, **by hand**, **the formula**, **the plan**, then **code** in NumPy that checks the hand result. Deep-learning framework code is shown for reading in section 8.
 
-### Hari's requests (the map of this sheet)
+### Hana's requests (the map of this sheet)
 
-| # | Hari asks | Idea you need |
+| # | Hana asks | Idea you need |
 |---|---|---|
 | 1 | "What does the computer see in a photo?" | Images as arrays: pixels, channels, shapes |
 | 2 | "Find the edges of a leaf." | Filters and convolution |
@@ -61,7 +61,7 @@ print("photo:", photo.shape, photo.dtype, "| values from", photo.min(), "to", ph
 ---
 # 1. What the computer sees
 
-> **Hari:** "What does the computer see in a photo?"
+> **Hana:** "What does the computer see in a photo?"
 
 **In plain words.** A photo is a grid of tiny squares called **pixels**. Each pixel is stored as numbers that say how bright it is. A grey image needs one number per pixel. A colour image needs three: how much **red**, **green** and **blue**. Those three layers are called **channels**.
 
@@ -115,7 +115,7 @@ print("after scaling:", scaled.dtype, "from", scaled.min(), "to", scaled.max())
 ---
 # 2. Filters and convolution
 
-> **Hari:** "Find the edges of a leaf."
+> **Hana:** "Find the edges of a leaf."
 
 **In plain words.** An **edge** is a place where brightness changes suddenly. To find edges, slide a small grid of numbers, a **filter** (or **kernel**), across the image. At each position, multiply the filter by the patch of image under it, entry by entry, and add everything up. That one number says "how strongly does this patch match the pattern the filter looks for?" Sliding it everywhere is **convolution**, and the grid of answers is a **feature map**.
 
@@ -179,7 +179,7 @@ show([grey, np.abs(edges_v), np.abs(edges_h), strength, blur],
 ---
 # 3. Padding, stride and pooling
 
-> **Hari:** "How big is the result, and can it shrink?"
+> **Hana:** "How big is the result, and can it shrink?"
 
 **In plain words.**
 
@@ -227,7 +227,7 @@ show([digits.images[0], max_pool(digits.images[0])], ["8x8 digit", "after 2x2 ma
 ---
 # 4. The convolutional neural network
 
-> **Hari:** "Let it learn its own filters."
+> **Hana:** "Let it learn its own filters."
 
 **In plain words.** So far you chose the filters. A **convolutional neural network (CNN)** *learns* them: the numbers in each filter are weights, adjusted by gradient descent like any others. Early layers end up with edge and colour detectors; middle layers combine those into textures and corners; late layers respond to petals, leaves and whole flowers.
 

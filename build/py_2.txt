@@ -2,7 +2,7 @@
 ---
 # 6. Errors: when things go wrong
 
-> **Kamala:** "A member typed 'ten' for the days."
+> **Elena:** "A member typed 'ten' for the days."
 
 **In plain words.** When Python cannot do what you asked, it **raises an exception** and stops. `try / except` lets you catch a specific problem and decide what to do instead of crashing.
 
@@ -59,7 +59,7 @@ except ValueError as problem:                  # 'as' gives us the error object
 ---
 # 7. Files: remembering between runs
 
-> **Kamala:** "Remember everything when the computer restarts."
+> **Elena:** "Remember everything when the computer restarts."
 
 **In plain words.** Everything so far lives in memory and vanishes when the program ends. To keep it, write it to a **file** and read it back next time. **JSON** is a text format that looks like Python dictionaries and lists, and nearly every language can read it.
 
@@ -83,11 +83,11 @@ except ValueError as problem:                  # 'as' gives us the error object
 import json, tempfile
 from pathlib import Path
 
-folder = Path(tempfile.gettempdir()) / "pustak_corner"
+folder = Path(tempfile.gettempdir()) / "corner_library"
 folder.mkdir(exist_ok=True)                           # create the folder if it is not there
 stock_file = folder / "stock.json"                    # '/' joins path parts
 
-stock = {"Godan": 3, "Guide": 0, "Kanthapura": 1}
+stock = {"Faust": 3, "Hobbit": 0, "Middlemarch": 1}
 with open(stock_file, "w", encoding="utf-8") as f:    # "w" = write (replaces the file)
     json.dump(stock, f, indent=2)
 
@@ -97,7 +97,7 @@ assert loaded == stock
 print("round trip ok:", loaded)
 
 log = folder / "loans.txt"
-log.write_text("Asha,Godan\nRavi,Guide\nMeena,Kanthapura\n", encoding="utf-8")
+log.write_text("Ana,Faust\nRosa,Hobbit\nMei,Middlemarch\n", encoding="utf-8")
 for line in log.read_text(encoding="utf-8").splitlines():
     member, title = line.split(",")
     print(f"  {member} borrowed {title}")
@@ -107,20 +107,20 @@ print(stock_file.name, stock_file.suffix, stock_file.exists())
 ---
 # 8. Classes: your own kinds of thing
 
-> **Kamala:** "Books and members each have their own rules."
+> **Elena:** "Books and members each have their own rules."
 
 **In plain words.** A **class** is a blueprint. An **object** is one thing built from it. The blueprint says what data each object carries (**attributes**) and what it can do (**methods**). A `Book` class is the blank index card; each real book is a filled-in card.
 
-**By hand.** Blueprint `Book` has a title and a number of copies, and a `lend` action that takes one copy away. Build `godan` with 2 copies. Lend it twice: 2, then 1, then 0. A third `lend` must refuse.
+**By hand.** Blueprint `Book` has a title and a number of copies, and a `lend` action that takes one copy away. Build `faust` with 2 copies. Lend it twice: 2, then 1, then 0. A third `lend` must refuse.
 
 #%% fig classes
 #%% md
 | Word | Meaning | In code |
 |---|---|---|
 | Class | the blueprint | `class Book:` |
-| Object / instance | one thing built from it | `godan = Book("Godan", 2)` |
-| Attribute | data the object carries | `godan.copies` |
-| Method | a function that belongs to the object | `godan.lend()` |
+| Object / instance | one thing built from it | `faust = Book("Faust", 2)` |
+| Attribute | data the object carries | `faust.copies` |
+| Method | a function that belongs to the object | `faust.lend()` |
 | `self` | "this particular object" | first parameter of every method |
 | `__init__` | runs when an object is built | sets the starting attributes |
 | Inheritance | a new class that extends another | `class RareBook(Book):` |
@@ -149,11 +149,11 @@ class Book:
         self.copies -= 1                      # 'self.' reaches this object's own data
         return self
 
-godan = Book("Godan", 2)
-godan.lend().lend()
-print(godan)                                  # the dataclass gives a readable printout for free
+faust = Book("Faust", 2)
+faust.lend().lend()
+print(faust)                                  # the dataclass gives a readable printout for free
 try:
-    godan.lend()
+    faust.lend()
 except ValueError as problem:
     print("refused:", problem)
 
@@ -175,20 +175,20 @@ class Member:                                 # the long way, without @dataclass
     def __repr__(self):
         return f"Member({self.name!r}, borrowed={self.borrowed})"
 
-asha = Member("Asha")
-asha.borrow(Book("Guide", 1))
-print(asha)
+ana = Member("Ana")
+ana.borrow(Book("Hobbit", 1))
+print(ana)
 
 #%% md
-<details><summary><b>Check yourself:</b> what is the difference between <code>Book</code> and <code>Book("Godan")</code>?</summary>
+<details><summary><b>Check yourself:</b> what is the difference between <code>Book</code> and <code>Book("Faust")</code>?</summary>
 
-`Book` is the class, the blueprint. `Book("Godan")` calls the blueprint and builds one object from it. You can build as many objects as you like from one class, and each has its own data.
+`Book` is the class, the blueprint. `Book("Faust")` calls the blueprint and builds one object from it. You can build as many objects as you like from one class, and each has its own data.
 </details>
 
 ---
 # 9. Big data, little memory
 
-> **Kamala:** "I have ten thousand books now."
+> **Elena:** "I have ten thousand books now."
 
 **In plain words.** A list holds every item in memory at once. A **generator** hands over one item at a time, only when asked, and forgets it afterwards. Think of a list as a full bookshelf and a generator as a librarian who fetches one book each time you ask.
 
@@ -219,7 +219,7 @@ from collections import Counter, defaultdict
 def loans(n, seed=7):
     """Yield n fake loans, one at a time."""
     pick = random.Random(seed)
-    titles = ["Godan", "Guide", "Gora", "Kanthapura", "Gitanjali"]
+    titles = ["Faust", "Hobbit", "Hamlet", "Middlemarch", "Beowulf"]
     for _ in range(n):
         yield pick.choice(titles), pick.randint(3, 25)        # pauses here until the next item is asked for
 
@@ -240,14 +240,14 @@ print("second pass:", list(stream), "<- used up")
 ---
 # 10. Wrapping behaviour: decorators and context managers
 
-> **Kamala:** "Log every loan without rewriting every function."
+> **Elena:** "Log every loan without rewriting every function."
 
 **In plain words.**
 
 - A **decorator** wraps a function in extra behaviour, like putting a parcel in gift paper. The parcel is unchanged; something now happens before and after it is opened. You apply one by writing `@name` above a function.
 - A **context manager** is the thing behind `with`. It does something on the way in and guarantees something on the way out, such as opening and closing a file.
 
-**By hand.** `@logged` above `lend_book` means: when someone calls `lend_book("Godan")`, first print "calling lend_book", then run the real function, then print what it returned.
+**By hand.** `@logged` above `lend_book` means: when someone calls `lend_book("Faust")`, first print "calling lend_book", then run the real function, then print what it returned.
 
 #%% plan Add logging and timing without touching the function body
 1. Write `logged`: a function that takes a function and returns a wrapped version of it.
@@ -274,7 +274,7 @@ def logged(func):
 def lend_book(title):
     return f"{title} lent"
 
-lend_book("Godan")
+lend_book("Faust")
 
 @contextmanager
 def timer(label):
@@ -296,7 +296,7 @@ with timer("second call"):
 ---
 # 11. Code that other people can maintain
 
-> **Kamala:** "Someone else will maintain this."
+> **Elena:** "Someone else will maintain this."
 
 **Type hints** say what kind of value a function expects and returns. Python does not enforce them at run time; editors and checkers such as `mypy` or `pyright` use them to catch mistakes before you run anything.
 
@@ -331,7 +331,7 @@ with timer("second call"):
 
 #%% code
 def fine(days_kept: int, loan_days: int = 14, rate: float = 2.0) -> float:
-    """Fine in rupees for one loan."""
+    """Fine in dollars for one loan."""
     return max(0, days_kept - loan_days) * rate
 
 def find_borrower(title: str, loans: dict[str, str]) -> str | None:
@@ -342,7 +342,7 @@ def test_fine() -> None:                       # pytest collects any function na
     assert fine(21) == 14
     assert fine(21, rate=5) == 35
 test_fine()
-print("tests passed |", find_borrower("Godan", {"Godan": "Asha"}), find_borrower("Gora", {}))
+print("tests passed |", find_borrower("Faust", {"Faust": "Ana"}), find_borrower("Hamlet", {}))
 
 def handle(command: list[str]) -> str:
     match command:                             # choose by the SHAPE of the value
@@ -352,13 +352,13 @@ def handle(command: list[str]) -> str:
             return f"take back {title}"
         case _:
             return "unknown command"
-print(handle(["lend", "Godan", "Asha"]), "|", handle(["return", "Godan"]), "|", handle(["dance"]))
+print(handle(["lend", "Faust", "Ana"]), "|", handle(["return", "Faust"]), "|", handle(["dance"]))
 
 #%% md
 ---
 # 12. First taste of NumPy and pandas
 
-> **Kamala:** "Give me totals by month."
+> **Elena:** "Give me totals by month."
 
 **In plain words.**
 
@@ -386,8 +386,8 @@ print("fines:", fines, "| total:", fines.sum(), "| shape:", days.shape)
 print("late only:", days[days > 14])           # a boolean mask selects items
 
 loans = pd.DataFrame({
-    "member": ["Asha", "Ravi", "Meena", "Asha", "Imran", "Ravi"],
-    "title":  ["Godan", "Guide", "Gora", "Guide", "Godan", "Gitanjali"],
+    "member": ["Ana", "Rosa", "Mei", "Ana", "Ivan", "Rosa"],
+    "title":  ["Faust", "Hobbit", "Hamlet", "Hobbit", "Faust", "Beowulf"],
     "month":  ["Jan", "Jan", "Jan", "Feb", "Feb", "Feb"],
     "days":   [10, 16, 21, 9, 30, 15],
 })
@@ -412,26 +412,26 @@ print("worst offender:", loans.loc[loans["fine"].idxmax(), "member"])
 ---
 # 13. The rest of the toolbox
 
-> **Kamala:** "My nephew reads your code and keeps asking 'what is this symbol?'"
+> **Elena:** "My nephew reads your code and keeps asking 'what is this symbol?'"
 
 **In plain words.** The earlier sections cover what you need every day. This section collects the smaller pieces of Python you will meet in other people's code, each with one line on what it is for.
 
 | Piece | What it is | Tiny example |
 |---|---|---|
 | `complex` | a number with a real and an imaginary part | `(3 + 4j).real` is 3.0; `abs(3 + 4j)` is 5.0 |
-| `bytes` | raw data as numbers 0 to 255; what files and networks really carry | `"चाय".encode("utf-8")` gives 9 bytes for 3 letters |
+| `bytes` | raw data as numbers 0 to 255; what files and networks really carry | `"café".encode("utf-8")` gives 5 bytes for 4 letters |
 | Walrus `:=` | give a value a name in the middle of an expression | `if (n := len(books)) > 3:` |
 | `filter` | keep the items for which a test is true | `filter(str.isdigit, ["7", "x"])` keeps `"7"` |
 | **Closure** | a function that remembers values from where it was made | a fine calculator that remembers the daily rate |
 | `super()` | call the parent class's version of a method | reuse `Book.__init__` inside `Comic.__init__` |
 | `@property` | a method you read like a plain attribute | `book.is_overdue` with no brackets |
-| `@classmethod` | a method that receives the class; used as an alternative constructor | `Book.from_csv("Malgudi Days,1943")` |
-| `@staticmethod` | a helper that lives in the class but needs neither object nor class | `Book.clean_title("  malgudi days ")` |
-| `__str__` | the friendly text `print` shows (`__repr__` is the precise one for developers) | `print(book)` shows `Malgudi Days (1943)` |
+| `@classmethod` | a method that receives the class; used as an alternative constructor | `Book.from_csv("Little Women,1868")` |
+| `@staticmethod` | a helper that lives in the class but needs neither object nor class | `Book.clean_title("  little women ")` |
+| `__str__` | the friendly text `print` shows (`__repr__` is the precise one for developers) | `print(book)` shows `Little Women (1868)` |
 | `re` | regular expressions: patterns for finding text | `re.findall(r"\d{4}", text)` finds every 4-digit run |
 | `async` / `await` | wait for many slow things at once without blocking | check three other branches for a book at the same time |
 
-**By hand: a closure.** `make_fine(2)` returns a function that charges ₹2 a day. Call it with 5 days late and it returns 10. The rate 2 is not passed in the second time; the inner function *remembered* it. That memory is the closure.
+**By hand: a closure.** `make_fine(2)` returns a function that charges &#36;2 a day. Call it with 5 days late and it returns 10. The rate 2 is not passed in the second time; the inner function *remembered* it. That memory is the closure.
 
 > **Named mistake: The Blocking Wait.** Calling an ordinary slow function (`time.sleep`, a plain web request) inside `async` code. Everything else stops until it returns, and the point of `async` is lost. Inside `async` code, every wait must be an `await`.
 
@@ -445,8 +445,8 @@ print("worst offender:", loans.loc[loans["fine"].idxmax(), "member"])
 #%% code
 import re, asyncio, time
 
-print(abs(3 + 4j), "| bytes in 'चाय':", len("चाय".encode("utf-8")), "| filter:", list(filter(str.isdigit, ["7", "x", "42"])))
-titles = ["Malgudi Days", "Godan", "Train to Pakistan", "The Guide"]
+print(abs(3 + 4j), "| bytes in 'café':", len("café".encode("utf-8")), "| filter:", list(filter(str.isdigit, ["7", "x", "42"])))
+titles = ["Little Women", "Faust", "Treasure Island", "The Hobbit"]
 if (n := len(titles)) > 3:                       # name the length and test it in one line
     print("a shelf of", n, "books")
 
@@ -480,17 +480,17 @@ class Comic(Book):
     def __str__(self):
         return super().__str__() + f" #{self.issue}"
 
-b = Book.from_csv("  malgudi days ,1943"); b.days_out = 20
-print(b, "| overdue:", b.is_overdue, "|", Comic("Chacha Chaudhary", 1971, 12))
+b = Book.from_csv("  little women ,1868"); b.days_out = 20
+print(b, "| overdue:", b.is_overdue, "|", Comic("Asterix", 1961, 12))
 
-print("years found:", re.findall(r"\b(?:18|19|20)\d{2}\b", "Godan (1936) and The Guide (1958), reprinted 2010."))
+print("years found:", re.findall(r"\b(?:18|19|20)\d{2}\b", "Faust (1832) and The Hobbit (1937), reprinted 2010."))
 
 async def ask_branch(name, seconds):
     await asyncio.sleep(seconds)                 # stands in for a slow network call
     return name
 
 async def ask_all():
-    return await asyncio.gather(ask_branch("Patna", 0.2), ask_branch("Gaya", 0.2), ask_branch("Ara", 0.2))
+    return await asyncio.gather(ask_branch("North", 0.2), ask_branch("Central", 0.2), ask_branch("Harbour", 0.2))
 
 start = time.perf_counter()
 # asyncio.run starts an event loop. A notebook already has one running, so run ours in a side thread;
@@ -563,6 +563,6 @@ def top_borrowers(loans: list[tuple[str, str]], n: int) -> list[str]:
     counts = Counter(member for member, _ in loans)
     return [member for member, _ in counts.most_common(n)]
 
-print(top_borrowers([("Asha", "Godan"), ("Ravi", "Guide"), ("Asha", "Gora")], 1))   # ['Asha']
+print(top_borrowers([("Ana", "Faust"), ("Rosa", "Hobbit"), ("Ana", "Hamlet")], 1))   # ['Ana']
 ```
 </details>

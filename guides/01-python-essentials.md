@@ -8,9 +8,9 @@ Notebook: [`01-python-essentials.ipynb`](../01-python-essentials.ipynb)
 
 Enough Python to read and write every other sheet: values, containers, loops, functions, classes, files, a first look at NumPy and pandas, and the smaller pieces met in other people's code (properties, closures, regular expressions, async).
 
-- **Story world:** Pustak Corner, a small lending library run by your aunt Kamala. You move her paper ledger into Python.
+- **Story world:** Corner Library, a small lending library run by your aunt Elena. You move her paper ledger into Python.
 - **Before you start:** Nothing. This is the starting point.
-- **Size:** 14 sections, 13 runnable code cells, 6 diagrams, 12 named mistakes, 8 self-check questions.
+- **Size:** 14 sections, 13 runnable code cells, 7 diagrams, 12 named mistakes, 8 self-check questions.
 - **Good to know:** Every code cell runs with the standard library plus NumPy and pandas. There are no formulas; 'by hand' means tracing execution.
 
 ## How it teaches
@@ -19,7 +19,7 @@ Ideas in this sheet follow the same steps, in this order. A small idea may skip 
 
 | Step | What you see | Why it is there |
 |---|---|---|
-| **A request** | Kamala asks for something, in a yellow strip | the next idea appears only when the story needs it |
+| **A request** | Elena asks for something, in a yellow strip | the next idea appears only when the story needs it |
 | **In plain words** | the idea with no jargon, usually with an everyday comparison | you can explain it to someone else before seeing any symbol |
 | **By hand** | the same idea with numbers small enough for mental arithmetic | the formula that follows is a summary of something you already did |
 | **The formula** | the arithmetic rewritten in symbols, every symbol named | notation stops being a barrier |
@@ -36,9 +36,9 @@ Tracing: you follow what the computer will do on paper (which label points where
 
 ## The path through the sheet
 
-Each section opens with a request from Kamala. The request is the reason the idea is needed.
+Each section opens with a request from Elena. The request is the reason the idea is needed.
 
-| # | Kamala asks | Idea it leads to |
+| # | Elena asks | Idea it leads to |
 |---|---|---|
 | 1 | "Write down one book." | Names, values and types |
 | 2 | "Print a neat label for it." | Strings and f-strings |
@@ -97,10 +97,11 @@ The diagrams are embedded in the notebook and also stored as SVG files in [`asse
 |---|---|---|
 | `01-labels.svg` | Names as labels on values | Assignment never copies. It only decides which value a name points to. |
 | `02-containers.svg` | List, tuple, dict and set | Choosing the container first usually makes the rest of the code short. |
-| `03-loop.svg` | For loop flow | Indentation decides what is inside the loop: everything pushed in under the for line. |
-| `04-function.svg` | Function call | Write the steps once inside the function; every call reuses them. |
-| `05-tryflow.svg` | Try, except, else, finally | Catch the narrowest error you can name. Anything unexpected should still be loud. |
-| `06-classes.svg` | Class, objects and inheritance | One blueprint, many objects. A subclass reuses the blueprint and changes only what differs. |
+| `03-setops.svg` | Set operations as Venn diagrams | The left circle is January's borrowers and the right circle February's. Each operator keeps a different region. |
+| `04-loop.svg` | For loop flow | Indentation decides what is inside the loop: everything pushed in under the for line. |
+| `05-function.svg` | Function call | Write the steps once inside the function; every call reuses them. |
+| `06-tryflow.svg` | Try, except, else, finally | Catch the narrowest error you can name. Anything unexpected should still be loud. |
+| `07-classes.svg` | Class, objects and inheritance | One blueprint, many objects. A subclass reuses the blueprint and changes only what differs. |
 
 ## Named mistakes
 

@@ -2,11 +2,11 @@
 ---
 # 12. Anomaly detection: spotting the odd one out
 
-> **Meera:** "Catch strange orders before we refund them."
+> **Maya:** "Catch strange orders before we refund them."
 
 **In plain words.** Learn what *normal* looks like from thousands of ordinary orders. Then flag anything that would be very unlikely if it were normal. You need almost no examples of fraud to do this, which is the point: fraud is rare and keeps changing shape.
 
-**By hand.** Normal order values average ₹300 with a standard deviation of ₹50. A ₹500 order arrives.
+**By hand.** Normal order values average &#36;300 with a standard deviation of &#36;50. A &#36;500 order arrives.
 
 - It is (500 − 300) / 50 = **4 standard deviations** above average.
 - For a bell curve, about 99.7% of values fall within 3. This order is far outside. Flag it.
@@ -43,7 +43,7 @@ With several features, multiply the densities: $p(\mathbf{x}) = p(x_1)\,p(x_2)\c
 def gaussian_density(x, mu, sigma):
     return np.exp(-((x - mu) ** 2) / (2 * sigma ** 2)) / (np.sqrt(2 * np.pi) * sigma)
 
-print(f"density at Rs 300: {gaussian_density(300, 300, 50):.5f} | at Rs 500: {gaussian_density(500, 300, 50):.2e}")
+print(f"density at $300: {gaussian_density(300, 300, 50):.5f} | at $500: {gaussian_density(500, 300, 50):.2e}")
 
 # Long way: two features (order value, number of items). Train on normal orders only.
 normal_train = np.column_stack([rng.normal(300, 50, 1000), rng.normal(3, 1, 1000)])
@@ -75,11 +75,11 @@ Add a feature that makes this pattern look unusual, such as "orders in the last 
 ---
 # 13. Recommender systems
 
-> **Meera:** "Suggest dishes each person will like."
+> **Maya:** "Suggest dishes each person will like."
 
-**The story.** Asha rates spicy dishes 5 stars and sweet dishes 0. A new dish arrives that is "90% spicy, 10% sweet". **Will Asha like it?**
+**The story.** Ana rates spicy dishes 5 stars and sweet dishes 0. A new dish arrives that is "90% spicy, 10% sweet". **Will Ana like it?**
 
-**By hand.** Describe Asha by what she likes: $\mathbf{w} = [5, 0]$ (loves spicy, indifferent to sweet). Describe the dish by what it is: $\mathbf{x} = [0.9, 0.1]$.
+**By hand.** Describe Ana by what she likes: $\mathbf{w} = [5, 0]$ (loves spicy, indifferent to sweet). Describe the dish by what it is: $\mathbf{x} = [0.9, 0.1]$.
 
 Predicted rating = 5 × 0.9 + 0 × 0.1 = **4.5 stars**. For a dessert $[0.1, 0.9]$ it is 5 × 0.1 + 0 × 0.9 = **0.5 stars**.
 
@@ -111,11 +111,11 @@ The sum runs only over ratings that exist. Gradient descent adjusts $\mathbf{w}$
 3. Give every user and every dish a small random vector to start with.
 4. Repeat: predict the rated cells, measure the error, nudge the user vectors and the dish vectors downhill.
 5. Add the averages back and read the predictions for the blank cells.
-6. Find the dish whose learned vector is closest to chilli paneer's.
+6. Find the dish whose learned vector is closest to chilli tofu's.
 
 #%% code
 # Ratings: rows = 6 dishes, columns = 5 users. NaN = not rated yet.
-dishes = ["chilli paneer", "vindaloo", "pepper fry", "gulab jamun", "kheer", "brownie"]
+dishes = ["chilli tofu", "hot wings", "pepper steak", "baklava", "rice pudding", "brownie"]
 Y = np.array([[5, 5, 0, 0, 4],
               [5, np.nan, 0, 1, np.nan],
               [np.nan, 4, 1, 0, 5],
@@ -141,11 +141,11 @@ for _ in range(3000):
 
 predicted = X_items @ W.T + b_user + dish_mean
 print(pd.DataFrame(predicted.round(1), index=dishes, columns=[f"user{j + 1}" for j in range(5)]))
-print("\nuser 1 never rated 'pepper fry'. Predicted:", predicted[2, 0].round(1), "(user 1 loves the other spicy dishes)")
+print("\nuser 1 never rated 'pepper steak'. Predicted:", predicted[2, 0].round(1), "(user 1 loves the other spicy dishes)")
 
-# "More like this": the dish whose learned vector is closest to chilli paneer's.
+# "More like this": the dish whose learned vector is closest to chilli tofu's.
 distance = np.linalg.norm(X_items - X_items[0], axis=1)
-print("most similar to chilli paneer:", dishes[int(np.argsort(distance)[1])])
+print("most similar to chilli tofu:", dishes[int(np.argsort(distance)[1])])
 
 #%% md
 ## 13.2 Content-based filtering and large-scale systems
@@ -173,7 +173,7 @@ Item vectors can be computed in advance and searched with a **vector index**, th
 ---
 # 14. Reinforcement learning
 
-> **Meera:** "Teach the rider app to pick good routes."
+> **Maya:** "Teach the rider app to pick good routes."
 
 **In plain words.** No one tells the program the right move. It tries actions, receives **rewards**, and learns which actions pay off in the long run. You specify *what* you want through the reward, and the algorithm works out *how*. Think of training a puppy with treats.
 
@@ -190,7 +190,7 @@ This setup, where the future depends only on the current state and action, is a 
 
 #%% fig rl
 #%% md
-**The story.** A rider is on a street with five stops in a row. Stop 1 has a ₹45 pickup and stop 5 has a ₹50 pickup; reaching either ends the trip. Each move takes time, so $\gamma = 0.9$. **From stop 2, should the rider go left or right?**
+**The story.** A rider is on a street with five stops in a row. Stop 1 has a &#36;45 pickup and stop 5 has a &#36;50 pickup; reaching either ends the trip. Each move takes time, so $\gamma = 0.9$. **From stop 2, should the rider go left or right?**
 
 **By hand.**
 
@@ -236,7 +236,7 @@ assert np.allclose(Q[1], [40.5, 36.45])        # stop 2 matches the hand calcula
 
 <details><summary>What you should see</summary>
 
-At stop 2 the rider now goes right. With $\gamma = 0.99$ the far ₹50 is barely discounted (0.99³ × 50 ≈ 48.5), so it beats the near ₹45 (0.99 × 45 ≈ 44.6). A higher discount factor means more patience.
+At stop 2 the rider now goes right. With $\gamma = 0.99$ the far &#36;50 is barely discounted (0.99³ × 50 ≈ 48.5), so it beats the near &#36;45 (0.99 × 45 ≈ 44.6). A higher discount factor means more patience.
 </details>
 
 ## 14.1 From a five-stop street to the real world
@@ -260,7 +260,7 @@ Beyond Q-learning, **policy-gradient** methods (such as PPO) learn the policy di
 ---
 # 15. Putting a model in front of customers
 
-> **Meera:** "Now put it in front of real customers."
+> **Maya:** "Now put it in front of real customers."
 
 **The life of an ML project**
 
@@ -350,7 +350,7 @@ print(named.fit_transform(X_train).head(3).round(2).to_string())
 ---
 # 17. Three more tools
 
-> **Meera:** "A vendor's slide deck mentions SMOTE, AdaBoost and matrix factorisation. Should I care?"
+> **Maya:** "A vendor's slide deck mentions SMOTE, AdaBoost and matrix factorisation. Should I care?"
 
 **In plain words.** Each is a variation on something you have already built: a way to handle rare classes, an older style of boosting, and the standard engine inside recommenders.
 

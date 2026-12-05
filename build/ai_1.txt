@@ -2,11 +2,11 @@
 # Artificial Intelligence in One Picture
 ## The wider field: search, games, knowledge, learning from reward, and using AI responsibly
 
-**The story.** A college campus buys a small delivery robot, **Dabba**, to carry lunch boxes between buildings. Professor Iyer asks you to make it clever. Machine learning is only one of the tools you will need. This sheet covers the rest of artificial intelligence, the ideas that came before deep learning and still sit underneath planners, game players, schedulers and today's agents.
+**The story.** A college campus buys a small delivery robot, **Pico**, to carry lunch boxes between buildings. Professor Chen asks you to make it clever. Machine learning is only one of the tools you will need. This sheet covers the rest of artificial intelligence, the ideas that came before deep learning and still sit underneath planners, game players, schedulers and today's agents.
 
 Each idea is built the same way: **in plain words**, **by hand**, **the formula**, **the plan**, then **code**.
 
-### Professor Iyer's requests (the map of this sheet)
+### Professor Chen's requests (the map of this sheet)
 
 | # | The professor asks | Idea you need |
 |---|---|---|
@@ -72,6 +72,8 @@ print("campus grid:", campus.shape, "| open cells:", int((campus == 0).sum()))
 
 Not all AI is machine learning. A route planner, a chess engine and a timetable solver can be fully intelligent-seeming with no learning at all.
 
+#%% fig nested
+
 #%% fig map
 #%% md
 | Branch | Question it answers | Covered in |
@@ -86,7 +88,7 @@ Not all AI is machine learning. A route planner, a chess engine and a timetable 
 
 **An agent** is anything that senses its surroundings and acts on them towards a goal. The words used throughout AI:
 
-| Word | Meaning | For Dabba |
+| Word | Meaning | For Pico |
 |---|---|---|
 | **State** | the situation right now | where it is, battery level |
 | **Action** | something it can do | move north, south, east, west |
@@ -353,11 +355,11 @@ print("known facts:", sorted(facts))
 
 > **Professor:** "Nobody can write a rule for every corridor."
 
-**In plain words.** In section 2 Dabba was handed a map. Now it has none. It must learn where to go by trying moves and noticing what pays off: a small penalty for every step, a big reward on reaching the library. This is **reinforcement learning**, and the method here is **Q-learning**.
+**In plain words.** In section 2 Pico was handed a map. Now it has none. It must learn where to go by trying moves and noticing what pays off: a small penalty for every step, a big reward on reaching the library. This is **reinforcement learning**, and the method here is **Q-learning**.
 
-Dabba keeps a table $Q$ with one number for every (cell, move) pair: "how good is it, in the long run, to make this move from this cell?" Every time it makes a move, it nudges that number towards what it just experienced.
+Pico keeps a table $Q$ with one number for every (cell, move) pair: "how good is it, in the long run, to make this move from this cell?" Every time it makes a move, it nudges that number towards what it just experienced.
 
-**By hand.** Current estimate $Q = 0$. Dabba moves, pays 1 for the step ($r = -1$), and lands in a cell whose best move is currently valued at 10. With discount $\gamma = 0.9$ and learning rate $\alpha = 0.5$:
+**By hand.** Current estimate $Q = 0$. Pico moves, pays 1 for the step ($r = -1$), and lands in a cell whose best move is currently valued at 10. With discount $\gamma = 0.9$ and learning rate $\alpha = 0.5$:
 
 - What that move now looks worth: $-1 + 0.9 \times 10 = 8$.
 - The surprise: $8 - 0 = 8$.
@@ -369,7 +371,7 @@ $$Q(s, a) \leftarrow Q(s, a) + \alpha\left[\,r + \gamma \max_{a'} Q(s', a') - Q(
 
 The term in brackets is the **temporal-difference error**: the gap between what was expected and what happened.
 
-**Explore or exploit?** If Dabba always takes the move it currently thinks best, it never discovers better ones. With **ε-greedy**, it takes a random move a small share ε of the time, starting high and shrinking as it learns.
+**Explore or exploit?** If Pico always takes the move it currently thinks best, it never discovers better ones. With **ε-greedy**, it takes a random move a small share ε of the time, starting high and shrinking as it learns.
 
 `04-machine-learning` section 14 covers the same Bellman equation with a known model. Here the robot learns the values **from experience alone**.
 
@@ -538,7 +540,7 @@ print(f"overall accuracy: {overall:.1%} | group A: {correct['A'] / total['A']:.1
 ---
 # 9. Six more ideas worth knowing
 
-> **Professor Iyer:** "A visiting examiner will ask about logic, value iteration, policy gradients and adversarial examples. Dabba should have an answer."
+> **Professor Chen:** "A visiting examiner will ask about logic, value iteration, policy gradients and adversarial examples. Pico should have an answer."
 
 **In plain words.** Each of these completes a section you have already done: logic underlies the rule engine of section 5, value iteration and policy gradients sit either side of Q-learning in section 6, Monte Carlo tree search extends minimax from section 3, and adversarial examples belong with responsible AI in section 8.
 

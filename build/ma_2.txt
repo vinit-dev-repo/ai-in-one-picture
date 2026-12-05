@@ -2,17 +2,17 @@
 ---
 # 6. Derivatives: finding the best price
 
-> **Farid:** "What price earns the most?"
+> **Marco:** "What price earns the most?"
 
-**The story.** A glass costs Farid ₹10 to make. At price $p$ he sells about $100 - 2p$ glasses a day: the higher the price, the fewer the buyers. At ₹20 he sells 60 glasses and earns (20 − 10) × 60 = ₹600. **Should he raise the price or lower it?**
+**The story.** A glass costs Marco &#36;10 to make. At price $p$ he sells about $100 - 2p$ glasses a day: the higher the price, the fewer the buyers. At &#36;20 he sells 60 glasses and earns (20 − 10) × 60 = &#36;600. **Should he raise the price or lower it?**
 
 **In plain words.** The **derivative** of profit with respect to price answers exactly that: "if I nudge the price up a tiny bit, how fast does profit change?" Positive means raising the price helps. Negative means it hurts. **Zero means you are standing at the top of the hill** (or the bottom of a valley).
 
 **By hand.** Profit is $P(p) = (p - 10)(100 - 2p) = -2p^2 + 120p - 1000$.
 
-- At ₹20: profit 600. At ₹21: (11)(58) = 638. One more rupee earned about ₹38 more, so the slope is roughly +38 to +40. Raise the price.
-- The exact slope is $P'(p) = -4p + 120$. At ₹20 that is **+40**.
-- The slope is zero when $-4p + 120 = 0$, at **₹30**. Profit there: (20)(40) = **₹800**.
+- At &#36;20: profit 600. At &#36;21: (11)(58) = 638. One more dollar earned about &#36;38 more, so the slope is roughly +38 to +40. Raise the price.
+- The exact slope is $P'(p) = -4p + 120$. At &#36;20 that is **+40**.
+- The slope is zero when $-4p + 120 = 0$, at **&#36;30**. Profit there: (20)(40) = **&#36;800**.
 
 **The formula.** The derivative is the slope over a vanishingly small step:
 
@@ -35,11 +35,11 @@ $$f'(x) = \lim_{h \to 0}\frac{f(x+h) - f(x)}{h}$$
 
 #%% fig tangent
 #%% md
-> **Named mistake: Zero Slope Means Best.** A zero derivative marks a flat spot, which can be a peak, a valley, or a pause on the way up. Check the **second derivative**: negative means a peak (here $P'' = -4$, so ₹30 is a maximum), positive means a valley.
+> **Named mistake: Zero Slope Means Best.** A zero derivative marks a flat spot, which can be a peak, a valley, or a pause on the way up. Check the **second derivative**: negative means a peak (here $P'' = -4$, so &#36;30 is a maximum), positive means a valley.
 
 #%% plan Find the price with the highest profit
 1. Write the profit function.
-2. Estimate the slope at ₹20 by nudging the price a tiny amount and seeing how profit changes.
+2. Estimate the slope at &#36;20 by nudging the price a tiny amount and seeing how profit changes.
 3. Compare with the exact derivative, $-4p + 120$.
 4. Solve "slope = 0" to get the best price, and compute the profit there.
 5. Check the chain-rule example the same nudging way.
@@ -63,7 +63,7 @@ print("chain rule at x=1: numeric", round(slope(h, 1), 3), "| by hand", 6 * (3 *
 ---
 # 7. Many knobs: gradients and gradient descent
 
-> **Farid:** "Two knobs to tune, not one."
+> **Marco:** "Two knobs to tune, not one."
 
 **In plain words.** With two things to adjust, sugar and ice say, there is one slope per knob. A **partial derivative** is the slope for one knob while the others are held still. Collect them into a vector and you have the **gradient**: an arrow that points in the direction of steepest increase. To *reduce* something, such as waste or error, step the opposite way. Repeating that step is **gradient descent**.
 
@@ -131,7 +131,7 @@ Only the second knob matters here (the first has slope 0). Gradient descent subt
 ---
 # 8. Probability: reasoning about what might happen
 
-> **Farid:** "Will it be busy if it rains?"
+> **Marco:** "Will it be busy if it rains?"
 
 **In plain words.** A **probability** is a number from 0 (never) to 1 (always) saying how often something happens in the long run. The useful questions are usually *conditional*: how likely is A **given that** B has happened?
 
@@ -142,6 +142,12 @@ Only the second knob matters here (the first has slope 0). Gradient descent subt
 - On dry days it is busy 70% of the time: 49 busy dry days.
 
 So 55 days in 100 are busy. Now the reverse question: **the stall was busy; was it raining?** Of the 55 busy days, 6 were rainy: 6 / 55 = **0.11**.
+
+The rules below each measure a region of one picture. The statistics sheet, `03-statistics`, works through them with counts.
+
+#%% fig events
+
+#%% md
 
 **The formulas.**
 
@@ -156,7 +162,7 @@ So 55 days in 100 are busy. Now the reverse question: **the stall was busy; was 
 
 In Bayes' rule, $P(B)$ is the **prior** (what you believed before), $P(A \mid B)$ the **likelihood** (how well the evidence fits), and $P(B \mid A)$ the **posterior** (what you believe after).
 
-**A second example that surprises people.** 1% of ₹500 notes handed to Farid are fake. His checking pen flags 95% of fakes, and wrongly flags 2% of real notes. The pen flags a note. **How likely is it to be fake?** Most people say 95%.
+**A second example that surprises people.** 1% of &#36;500 notes handed to Marco are fake. His checking pen flags 95% of fakes, and wrongly flags 2% of real notes. The pen flags a note. **How likely is it to be fake?** Most people say 95%.
 
 Out of 10,000 notes: 100 are fake, and 95 of those are flagged. 9,900 are real, and 198 of those are flagged. Flagged notes: 293. Fake among them: 95 / 293 = **32%**.
 
@@ -189,20 +195,20 @@ print("simulated         :", round(fake[flagged].mean(), 3))
 ---
 # 9. Random variables, expectation and distributions
 
-> **Farid:** "What should I expect to earn?"
+> **Marco:** "What should I expect to earn?"
 
 **In plain words.** A **random variable** is a number whose value depends on chance, such as tomorrow's profit. Its **distribution** lists the possible values and how likely each is. Two summaries matter most:
 
 - **Expectation** (mean): the long-run average. Weight each value by its probability and add.
 - **Variance**: how far values typically fall from that average, squared. Its square root, the **standard deviation**, is in the original units.
 
-**By hand.** Profit is ₹800 on a dry day (probability 0.7) and ₹200 on a rainy day (0.3).
+**By hand.** Profit is &#36;800 on a dry day (probability 0.7) and &#36;200 on a rainy day (0.3).
 
-- Expectation: 800 × 0.7 + 200 × 0.3 = 560 + 60 = **₹620**.
+- Expectation: 800 × 0.7 + 200 × 0.3 = 560 + 60 = **&#36;620**.
 - Variance: (800 − 620)² × 0.7 + (200 − 620)² × 0.3 = 22,680 + 52,920 = **75,600**.
-- Standard deviation: √75,600 ≈ **₹275**.
+- Standard deviation: √75,600 ≈ **&#36;275**.
 
-Farid never earns exactly ₹620 on any day. It is what his days average out to.
+Marco never earns exactly &#36;620 on any day. It is what his days average out to.
 
 **The formulas.**
 
@@ -261,7 +267,7 @@ print("correlation of temperature and sales:", round(float(np.corrcoef(temperatu
 ---
 # 10. Statistics: learning from a sample
 
-> **Farid:** "Did the new recipe really sell more?"
+> **Marco:** "Did the new recipe really sell more?"
 
 **In plain words.** Probability goes from a known world to likely data. **Statistics** goes the other way: from the data you saw to conclusions about the world you cannot see in full. You only ever have a **sample**, and a different sample would have given a slightly different answer. Statistics measures how much to trust it.
 
@@ -321,7 +327,7 @@ print(f"observed difference {new.mean() - old.mean():.1f} glasses | p-value {p_v
 ---
 # 11. More tools for vectors and matrices
 
-> **Farid:** "The supplier's software manual is full of words I have not seen."
+> **Marco:** "The supplier's software manual is full of words I have not seen."
 
 **In plain words.** Sections 1 to 5 built the core. These are the remaining terms you will meet in documentation and papers, each tied to something already done at the stall.
 
@@ -390,7 +396,7 @@ If the leftover leaned towards any column, you could move a little further along
 ---
 # 12. More tools from calculus
 
-> **Farid:** "You found the best price. How do you know it is the best and not just a flat spot?"
+> **Marco:** "You found the best price. How do you know it is the best and not just a flat spot?"
 
 **In plain words.** Sections 6 and 7 used first derivatives to walk downhill. These tools describe the *shape* of the hill, handle rules you are not allowed to break, and turn curves back into totals.
 
@@ -411,7 +417,7 @@ If the leftover leaned towards any column, you could move a little further along
 
 **By hand: integral.** Sales run at $2t$ glasses an hour, $t$ hours after opening. In the first 3 hours: area of a triangle with base 3 and height 6 = **9 glasses**. As a formula, $\int_0^3 2t\,dt = t^2 \big|_0^3 = 9$.
 
-**By hand: Lagrange.** Farid has ₹10 for mango ($x$) and lime ($y$) at ₹1 each, and taste is $xy$. Rule: $x + y = 10$. Gradient of taste is $[y, x]$; gradient of the rule is $[1, 1]$. They are parallel when $y = \lambda$ and $x = \lambda$, so $x = y = 5$, taste 25. The multiplier $\lambda = 5$ is also what one more rupee of budget is worth in extra taste.
+**By hand: Lagrange.** Marco has &#36;10 for mango ($x$) and lime ($y$) at &#36;1 each, and taste is $xy$. Rule: $x + y = 10$. Gradient of taste is $[y, x]$; gradient of the rule is $[1, 1]$. They are parallel when $y = \lambda$ and $x = \lambda$, so $x = y = 5$, taste 25. The multiplier $\lambda = 5$ is also what one more dollar of budget is worth in extra taste.
 
 > **Named mistake: The Flat-Spot Fallacy.** Treating every point where the gradient is zero as a minimum. It may be a maximum or a saddle. Check the second derivative (or the Hessian's eigenvalues): all positive is a minimum, all negative a maximum, mixed signs a saddle.
 
