@@ -1,0 +1,470 @@
+#%% md
+---
+# 6. Errors: when things go wrong
+
+> **Kamala:** "A member typed 'ten' for the days."
+
+**In plain words.** When Python cannot do what you asked, it **raises an exception** and stops. `try / except` lets you catch a specific problem and decide what to do instead of crashing.
+
+| Part | Runs when |
+|---|---|
+| `try:` | always; this is the risky code |
+| `except SomeError:` | only if that kind of error happened |
+| `else:` | only if nothing went wrong |
+| `finally:` | always, error or not; use it to clean up |
+
+**By hand.** `int("10")` gives 10. `int("ten")` cannot be done, so Python raises `ValueError`. We catch exactly that, tell the member, and carry on.
+
+#%% fig tryflow
+#%% md
+| Exception | Typical cause |
+|---|---|
+| `ValueError` | right type, impossible value: `int("ten")` |
+| `TypeError` | wrong type: `"3" + 4` |
+| `KeyError` / `IndexError` | missing dictionary key / list position out of range |
+| `ZeroDivisionError` | dividing by zero |
+| `FileNotFoundError` | opening a file that is not there |
+| `AttributeError` | asking for something the object does not have, often on `None` |
+
+> **Named mistake: The Silent Swallow.** `except:` with no name catches *everything*, including typos in your own code, and hides them. Catch the narrowest exception you expect, and never leave the `except` block empty.
+
+#%% plan Read the days safely
+1. Try to turn the typed text into a whole number.
+2. If that fails with `ValueError`, say what was wrong and return nothing.
+3. If the number is negative, raise our own error with a clear message.
+4. Try it on good input, on text, and on a negative number.
+
+#%% code
+def read_days(text):
+    try:
+        days = int(text)                       # the risky step
+    except ValueError:
+        print(f"  {text!r} is not a whole number")
+        return None
+    else:                                      # only when the conversion worked
+        if days < 0:
+            raise ValueError("days cannot be negative")   # raise our own error
+        return days
+    finally:
+        print(f"  finished checking {text!r}")            # always runs
+
+print(read_days("10"))
+print(read_days("ten"))
+try:
+    read_days("-3")
+except ValueError as problem:                  # 'as' gives us the error object
+    print("  caught:", problem)
+
+#%% md
+---
+# 7. Files: remembering between runs
+
+> **Kamala:** "Remember everything when the computer restarts."
+
+**In plain words.** Everything so far lives in memory and vanishes when the program ends. To keep it, write it to a **file** and read it back next time. **JSON** is a text format that looks like Python dictionaries and lists, and nearly every language can read it.
+
+| Need | Tool |
+|---|---|
+| A path that works on Windows, Mac and Linux | `pathlib.Path` |
+| Open a file and be sure it gets closed | `with open(path) as f:` |
+| Save or load dictionaries and lists | `json.dump`, `json.load` |
+| Tables with rows and columns | `csv` module, or pandas (section 12) |
+
+> **Named mistake: The File Left Open.** Opening a file without `with` and forgetting to close it can lose the last lines you wrote. `with` closes the file for you, even if an error happens inside the block.
+
+#%% plan Save the stock book and load it back
+1. Build a path to a file in a temporary folder.
+2. Open it for writing and dump the stock dictionary as JSON.
+3. Open it for reading and load the dictionary back.
+4. Check that what came back equals what went in.
+5. Write three lines of plain text, then read them back one line at a time.
+
+#%% code
+import json, tempfile
+from pathlib import Path
+
+folder = Path(tempfile.gettempdir()) / "pustak_corner"
+folder.mkdir(exist_ok=True)                           # create the folder if it is not there
+stock_file = folder / "stock.json"                    # '/' joins path parts
+
+stock = {"Godan": 3, "Guide": 0, "Kanthapura": 1}
+with open(stock_file, "w", encoding="utf-8") as f:    # "w" = write (replaces the file)
+    json.dump(stock, f, indent=2)
+
+with open(stock_file, encoding="utf-8") as f:         # default mode is "r" = read
+    loaded = json.load(f)
+assert loaded == stock
+print("round trip ok:", loaded)
+
+log = folder / "loans.txt"
+log.write_text("Asha,Godan\nRavi,Guide\nMeena,Kanthapura\n", encoding="utf-8")
+for line in log.read_text(encoding="utf-8").splitlines():
+    member, title = line.split(",")
+    print(f"  {member} borrowed {title}")
+print(stock_file.name, stock_file.suffix, stock_file.exists())
+
+#%% md
+---
+# 8. Classes: your own kinds of thing
+
+> **Kamala:** "Books and members each have their own rules."
+
+**In plain words.** A **class** is a blueprint. An **object** is one thing built from it. The blueprint says what data each object carries (**attributes**) and what it can do (**methods**). A `Book` class is the blank index card; each real book is a filled-in card.
+
+**By hand.** Blueprint `Book` has a title and a number of copies, and a `lend` action that takes one copy away. Build `godan` with 2 copies. Lend it twice: 2, then 1, then 0. A third `lend` must refuse.
+
+#%% fig classes
+#%% md
+| Word | Meaning | In code |
+|---|---|---|
+| Class | the blueprint | `class Book:` |
+| Object / instance | one thing built from it | `godan = Book("Godan", 2)` |
+| Attribute | data the object carries | `godan.copies` |
+| Method | a function that belongs to the object | `godan.lend()` |
+| `self` | "this particular object" | first parameter of every method |
+| `__init__` | runs when an object is built | sets the starting attributes |
+| Inheritance | a new class that extends another | `class RareBook(Book):` |
+| `@dataclass` | writes `__init__` and a readable printout for you | for classes that mostly hold data |
+
+> **Named mistake: The Forgotten self.** Inside a method, plain `copies` is a brand-new local name. The object's data is `self.copies`. Leaving out `self.` silently creates a throwaway variable and the object never changes.
+
+#%% plan Model books and members
+1. Write a `Book` blueprint with a title and copies, using `@dataclass` to skip the boilerplate.
+2. Give it a `lend` method that refuses when no copies are left.
+3. Build one book and lend it until it runs out.
+4. Extend it: a `RareBook` is a `Book` that can never leave the building.
+5. Write a `Member` the long way, with `__init__`, to see what the dataclass saved us.
+
+#%% code
+from dataclasses import dataclass, field
+
+@dataclass
+class Book:
+    title: str
+    copies: int = 1
+
+    def lend(self):
+        if self.copies == 0:
+            raise ValueError(f"no copies of {self.title} left")
+        self.copies -= 1                      # 'self.' reaches this object's own data
+        return self
+
+godan = Book("Godan", 2)
+godan.lend().lend()
+print(godan)                                  # the dataclass gives a readable printout for free
+try:
+    godan.lend()
+except ValueError as problem:
+    print("refused:", problem)
+
+class RareBook(Book):                         # inherits everything from Book
+    def lend(self):                           # ...and replaces one behaviour
+        raise ValueError(f"{self.title} is for reading-room use only")
+
+try:
+    RareBook("1857 Gazette").lend()
+except ValueError as problem:
+    print("refused:", problem)
+
+class Member:                                 # the long way, without @dataclass
+    def __init__(self, name):
+        self.name = name
+        self.borrowed = []                    # a fresh list for every member
+    def borrow(self, book):
+        self.borrowed.append(book.lend().title)
+    def __repr__(self):
+        return f"Member({self.name!r}, borrowed={self.borrowed})"
+
+asha = Member("Asha")
+asha.borrow(Book("Guide", 1))
+print(asha)
+
+#%% md
+<details><summary><b>Check yourself:</b> what is the difference between <code>Book</code> and <code>Book("Godan")</code>?</summary>
+
+`Book` is the class, the blueprint. `Book("Godan")` calls the blueprint and builds one object from it. You can build as many objects as you like from one class, and each has its own data.
+</details>
+
+---
+# 9. Big data, little memory
+
+> **Kamala:** "I have ten thousand books now."
+
+**In plain words.** A list holds every item in memory at once. A **generator** hands over one item at a time, only when asked, and forgets it afterwards. Think of a list as a full bookshelf and a generator as a librarian who fetches one book each time you ask.
+
+**By hand.** `squares = (n * n for n in range(1, 4))`. Nothing is computed yet. Ask once: 1. Ask again: 4. Again: 9. Ask a fourth time: it is finished.
+
+| Tool | What it does |
+|---|---|
+| `(f(x) for x in items)` | a generator: like a list comprehension, with round brackets |
+| `yield` inside a function | makes the function a generator; it pauses at each `yield` |
+| `sum`, `min`, `max`, `any`, `all`, `sorted` | consume anything you can loop over |
+| `collections.Counter` | counts things |
+| `collections.defaultdict` | a dictionary with a starting value for new keys |
+| `itertools` | ready-made loops: batches, combinations, chains |
+
+> **Named mistake: The Used-Up Generator.** A generator can be walked through only once. A second loop over it produces nothing, with no error. If you need the items twice, make a list.
+
+#%% plan Count ten thousand loans without holding them all
+1. Write a generator that produces fake loan records one at a time.
+2. Feed it straight into a counter to find the most-borrowed titles.
+3. Use `sum` with a generator expression to count late loans without building a list.
+4. Group days kept by title with a `defaultdict`.
+5. Loop over one generator twice to see the Used-Up Generator trap.
+
+#%% code
+import random
+from collections import Counter, defaultdict
+
+def loans(n, seed=7):
+    """Yield n fake loans, one at a time."""
+    pick = random.Random(seed)
+    titles = ["Godan", "Guide", "Gora", "Kanthapura", "Gitanjali"]
+    for _ in range(n):
+        yield pick.choice(titles), pick.randint(3, 25)        # pauses here until the next item is asked for
+
+counts = Counter(title for title, _ in loans(10_000))
+print("most borrowed:", counts.most_common(2))
+print("late loans   :", sum(1 for _, days in loans(10_000) if days > 14))
+
+by_title = defaultdict(list)                                   # new keys start as an empty list
+for title, days in loans(8):
+    by_title[title].append(days)
+print(dict(by_title))
+
+stream = loans(3)
+print("first pass :", list(stream))
+print("second pass:", list(stream), "<- used up")
+
+#%% md
+---
+# 10. Wrapping behaviour: decorators and context managers
+
+> **Kamala:** "Log every loan without rewriting every function."
+
+**In plain words.**
+
+- A **decorator** wraps a function in extra behaviour, like putting a parcel in gift paper. The parcel is unchanged; something now happens before and after it is opened. You apply one by writing `@name` above a function.
+- A **context manager** is the thing behind `with`. It does something on the way in and guarantees something on the way out, such as opening and closing a file.
+
+**By hand.** `@logged` above `lend_book` means: when someone calls `lend_book("Godan")`, first print "calling lend_book", then run the real function, then print what it returned.
+
+#%% plan Add logging and timing without touching the function body
+1. Write `logged`: a function that takes a function and returns a wrapped version of it.
+2. Inside the wrapper: print the call, run the original, print the result, hand the result back.
+3. Put `@logged` above an ordinary function and call it.
+4. Write a `timer` context manager: note the time on the way in, print the elapsed time on the way out.
+5. Use `@cache` from the standard library to remember answers already worked out.
+
+#%% code
+import time
+from contextlib import contextmanager
+from functools import wraps, cache
+
+def logged(func):
+    @wraps(func)                               # keeps the original name and docstring
+    def wrapper(*args, **kwargs):
+        print(f"  calling {func.__name__}{args}")
+        result = func(*args, **kwargs)         # the real work
+        print(f"  {func.__name__} returned {result!r}")
+        return result
+    return wrapper
+
+@logged                                        # same as: lend_book = logged(lend_book)
+def lend_book(title):
+    return f"{title} lent"
+
+lend_book("Godan")
+
+@contextmanager
+def timer(label):
+    start = time.perf_counter()                # on the way in
+    yield
+    print(f"  {label}: {(time.perf_counter() - start) * 1000:.1f} ms")   # on the way out, always
+
+@cache                                         # remembers every answer it has already computed
+def late_fee(days):
+    time.sleep(0.05)                           # pretend this is slow
+    return max(0, days - 14) * 2
+
+with timer("first call "):
+    late_fee(21)
+with timer("second call"):
+    late_fee(21)                               # instant: served from the cache
+
+#%% md
+---
+# 11. Code that other people can maintain
+
+> **Kamala:** "Someone else will maintain this."
+
+**Type hints** say what kind of value a function expects and returns. Python does not enforce them at run time; editors and checkers such as `mypy` or `pyright` use them to catch mistakes before you run anything.
+
+| Hint | Meaning |
+|---|---|
+| `days: int` | a whole number |
+| `titles: list[str]` | a list of strings |
+| `stock: dict[str, int]` | a dictionary from string to int |
+| `borrower: str \| None` | a string, or nothing |
+| `-> float` | what the function returns |
+
+**Modules and packages.** A `.py` file is a **module**. `import fines` runs it once and gives you its names as `fines.something`. A folder of modules is a **package**. The line `if __name__ == "__main__":` marks code that should run only when the file is started directly, not when it is imported.
+
+**Environments.** Each project should have its own isolated set of installed libraries, so that upgrading one project cannot break another.
+
+| Tool | Role |
+|---|---|
+| `python -m venv .venv` | built-in way to create an isolated environment |
+| `pip install name` | install a library into the active environment |
+| `uv` | a fast, newer tool that manages Python versions, environments and installs in one |
+| `pyproject.toml` | the standard file that lists a project's dependencies and settings |
+| `ruff` | a fast linter and formatter |
+| `pytest` | the usual way to write and run tests |
+
+> **Named mistake: The Global Install.** Installing every library into the one system-wide Python works until two projects need different versions of the same library. One environment per project avoids it.
+
+#%% plan Add hints and a test
+1. Rewrite the fine function with type hints and a docstring.
+2. Write a function that may return nothing, and say so in its hint.
+3. Test the fine function the way `pytest` would: plain `assert` lines with known answers.
+4. Use `match` to act on the shape of a command.
+
+#%% code
+def fine(days_kept: int, loan_days: int = 14, rate: float = 2.0) -> float:
+    """Fine in rupees for one loan."""
+    return max(0, days_kept - loan_days) * rate
+
+def find_borrower(title: str, loans: dict[str, str]) -> str | None:
+    return loans.get(title)                    # None when nobody has it
+
+def test_fine() -> None:                       # pytest collects any function named test_*
+    assert fine(10) == 0
+    assert fine(21) == 14
+    assert fine(21, rate=5) == 35
+test_fine()
+print("tests passed |", find_borrower("Godan", {"Godan": "Asha"}), find_borrower("Gora", {}))
+
+def handle(command: list[str]) -> str:
+    match command:                             # choose by the SHAPE of the value
+        case ["lend", title, member]:
+            return f"lend {title} to {member}"
+        case ["return", title]:
+            return f"take back {title}"
+        case _:
+            return "unknown command"
+print(handle(["lend", "Godan", "Asha"]), "|", handle(["return", "Godan"]), "|", handle(["dance"]))
+
+#%% md
+---
+# 12. First taste of NumPy and pandas
+
+> **Kamala:** "Give me totals by month."
+
+**In plain words.**
+
+- **NumPy** gives you the **array**: a grid of numbers of one type. Arithmetic applies to the whole grid at once, with no loop, and runs in fast compiled code. Every ML library is built on it.
+- **pandas** gives you the **DataFrame**: a table with named columns, like a spreadsheet you can program.
+
+**By hand.** Days kept: 10, 16, 21. Subtract 14 from each: −4, 2, 7. Replace negatives with 0: 0, 2, 7. Multiply by 2: 0, 4, 14. NumPy does each of those steps to the whole array in one go. This is called **vectorization**.
+
+> **Named mistake: The Hidden Loop.** Writing `for` over the rows of an array or DataFrame throws away the speed. Look for the whole-column operation first: arithmetic, a comparison, `.sum()`, `.groupby()`.
+
+#%% plan Fines for every loan, then totals by month
+1. Put the days kept into a NumPy array.
+2. Compute every fine at once: subtract, clip at zero, multiply.
+3. Use a true/false mask to pick out only the late loans.
+4. Build a small table of loans with pandas.
+5. Add a fine column, then group by month and add up.
+
+#%% code
+import numpy as np
+import pandas as pd
+
+days = np.array([10, 16, 21])
+fines = np.clip(days - 14, 0, None) * 2        # whole-array arithmetic, no loop
+print("fines:", fines, "| total:", fines.sum(), "| shape:", days.shape)
+print("late only:", days[days > 14])           # a boolean mask selects items
+
+loans = pd.DataFrame({
+    "member": ["Asha", "Ravi", "Meena", "Asha", "Imran", "Ravi"],
+    "title":  ["Godan", "Guide", "Gora", "Guide", "Godan", "Gitanjali"],
+    "month":  ["Jan", "Jan", "Jan", "Feb", "Feb", "Feb"],
+    "days":   [10, 16, 21, 9, 30, 15],
+})
+loans["fine"] = (loans["days"] - 14).clip(lower=0) * 2      # a new column from an old one
+print(loans.to_string(index=False))
+print(loans.groupby("month", sort=False)["fine"].agg(["sum", "mean", "count"]))
+print("worst offender:", loans.loc[loans["fine"].idxmax(), "member"])
+
+#%% md
+| Need | NumPy | pandas |
+|---|---|---|
+| Create | `np.array([...])`, `np.zeros((2, 3))`, `np.arange(5)`, `np.linspace(0, 1, 5)` | `pd.DataFrame({...})`, `pd.read_csv(path)` |
+| Size | `a.shape` | `df.shape`, `df.info()` |
+| Pick | `a[0]`, `a[:, 1]`, `a[a > 0]` | `df["col"]`, `df[df["x"] > 0]`, `df.loc[row, col]` |
+| Summarise | `a.sum()`, `a.mean(axis=0)` | `df.describe()`, `df.groupby("k")["v"].sum()` |
+| Combine | `np.concatenate`, `np.vstack` | `pd.concat`, `df.merge(other, on="key")` |
+| Missing values | `np.nan`, `np.isnan` | `df.isna()`, `df.fillna(0)`, `df.dropna()` |
+
+`02-maths-for-data-science` picks up from here with what the arrays mean.
+
+---
+# 13. Quick reference
+
+## Which tool for which job
+
+| You want to | Use |
+|---|---|
+| Keep items in order and change them | list |
+| Look something up by name | dict |
+| Test membership or remove duplicates | set |
+| Return several values from a function | tuple |
+| Repeat for each item | `for` |
+| Repeat until something changes | `while` |
+| Reuse a calculation | function |
+| Bundle data with behaviour | class or `@dataclass` |
+| Handle a failure you expect | `try / except SpecificError` |
+| Be sure a resource is released | `with` |
+| Process more data than fits in memory | generator |
+| Do arithmetic on many numbers | NumPy array |
+| Work with a table | pandas DataFrame |
+
+## The named mistakes
+
+| Mistake | One-line cure |
+|---|---|
+| The Shared Label | `b = a` shares a list; use `a.copy()` |
+| The Off-by-One Slice | `s[a:b]` stops before `b` |
+| The Missing Key | use `d.get(key, default)` |
+| The Loop That Never Ends | change the tested value inside every `while` |
+| The Sticky Default | never use `[]` or `{}` as a default argument; use `None` |
+| The Silent Swallow | catch a named exception, never bare `except:` |
+| The File Left Open | always open files with `with` |
+| The Forgotten self | object data is `self.name` inside methods |
+| The Used-Up Generator | a generator works once; make a list to reuse |
+| The Global Install | one environment per project |
+| The Hidden Loop | prefer whole-array and whole-column operations |
+
+## Final mastery check
+
+**1. Conceptual.** Why does `a = [1, 2]; b = a; b.append(3)` change `a`, while `x = 1; y = x; y += 1` does not change `x`?
+
+<details><summary>Answer</summary>
+
+A list can be changed in place, and `a` and `b` are two labels on the same list, so a change through either is seen by both. A number cannot be changed in place: `y += 1` builds a new number, 2, and moves the label `y` to it, leaving `x` on 1.
+</details>
+
+**2. Coding.** Write `top_borrowers(loans, n)` that takes a list of `(member, title)` tuples and returns the `n` members with the most loans, most active first.
+
+<details><summary>Answer</summary>
+
+```python
+from collections import Counter
+
+def top_borrowers(loans: list[tuple[str, str]], n: int) -> list[str]:
+    counts = Counter(member for member, _ in loans)
+    return [member for member, _ in counts.most_common(n)]
+
+print(top_borrowers([("Asha", "Godan"), ("Ravi", "Guide"), ("Asha", "Gora")], 1))   # ['Asha']
+```
+</details>

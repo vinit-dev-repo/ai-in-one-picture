@@ -1,0 +1,289 @@
+#%% md
+# Deep Learning in One Picture
+## Neural networks from one neuron to a trained model, built by hand in NumPy
+
+**The story.** You work at a postal sorting office. Envelopes arrive with handwritten PIN codes, and Mr. Rao, the floor manager, wants a machine to read the digits. Rules written by hand ("a 7 has a flat top...") fail on real handwriting. So you will build something that **learns** the rules from examples: a neural network.
+
+Everything is built from scratch in NumPy, so nothing is hidden. Section 12 shows the same model in PyTorch and Keras.
+
+Each idea is built the same way: **in plain words**, **by hand**, **the formula**, **the plan**, then **code** that checks the hand result.
+
+### Mr. Rao's requests (the map of this sheet)
+
+| # | Mr. Rao asks | Idea you need |
+|---|---|---|
+| 1 | "What is the smallest piece of this machine?" | The neuron |
+| 2 | "One neuron keeps failing on a simple pattern." | Hidden layers and non-linearity |
+| 3 | "What goes between the layers?" | Activation functions |
+| 4 | "Run 1,800 envelopes through it at once." | Forward propagation and shapes |
+| 5 | "How do we score its answers?" | Softmax and cross-entropy loss |
+| 6 | "How does it learn from a mistake?" | Backpropagation |
+| 7 | "Training is slow." | Mini-batches, momentum, Adam, learning-rate schedules |
+| 8 | "Deeper networks refuse to train." | Initialisation, normalisation, residual connections |
+| 9 | "Perfect on old envelopes, poor on new ones." | Regularisation: weight decay, dropout, early stopping |
+| 10 | "What do we try next?" | Tuning and diagnosis |
+| 11 | "Is this the only kind of network?" | The family of architectures |
+| 12 | "Now use the real tools." | PyTorch and Keras |
+
+#%% code
+# Setup: run this cell first.
+import warnings
+import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.datasets import load_digits
+from sklearn.model_selection import train_test_split
+
+warnings.filterwarnings("ignore")
+rng = np.random.default_rng(42)
+np.set_printoptions(precision=3, suppress=True)
+
+BLUE, ORANGE, AQUA, YELLOW = "#338ced", "#e76624", "#00a888", "#d28e05"
+GROUND, INK, MUTED, RULE = "#262626", "#ffffff", "#9e9e9e", "#434343"
+plt.rcParams.update({
+    "figure.figsize": (6.4, 3.8), "figure.dpi": 110,
+    "figure.facecolor": GROUND, "axes.facecolor": GROUND, "savefig.facecolor": GROUND,
+    "text.color": INK, "legend.labelcolor": "#efefef",
+    "axes.spines.top": False, "axes.spines.right": False,
+    "axes.edgecolor": MUTED, "axes.labelcolor": MUTED, "axes.titlecolor": INK,
+    "axes.titlesize": 11, "axes.titleweight": "bold", "axes.titlelocation": "left",
+    "xtick.color": MUTED, "ytick.color": MUTED,
+    "axes.grid": True, "axes.axisbelow": True, "grid.color": RULE, "grid.linewidth": 0.6,
+    "lines.linewidth": 1.8, "legend.frameon": False,
+})
+
+# The envelopes: 1,797 handwritten digits, each an 8-by-8 grid of ink levels (0 to 16).
+digits = load_digits()
+X_all = digits.data / 16.0                       # scale ink levels to the range 0..1
+y_all = digits.target
+X_train, X_test, y_train, y_test = train_test_split(X_all, y_all, test_size=0.2, random_state=0, stratify=y_all)
+X_train, X_dev, y_train, y_dev = train_test_split(X_train, y_train, test_size=0.2, random_state=0, stratify=y_train)
+print("train", X_train.shape, "| dev", X_dev.shape, "| test", X_test.shape)
+
+fig, axes = plt.subplots(1, 8, figsize=(8, 1.3))
+for ax, image, label in zip(axes, digits.images, digits.target):
+    ax.imshow(image, cmap="gray"); ax.set_title(str(label)); ax.axis("off")
+plt.show()
+
+#%% md
+---
+# 1. The neuron
+
+> **Rao:** "What is the smallest piece of this machine?"
+
+**In plain words.** A **neuron** is a tiny decision-maker. It looks at some numbers, gives each an importance (**weight**), adds them up with a starting offset (**bias**), and passes the total through a squashing function (**activation**). One neuron with a sigmoid activation is exactly logistic regression.
+
+**By hand.** A neuron decides "is there ink in the top row?" from two pixels. Weights $w = [2, 2]$, bias $b = -1$.
+
+- Pixels $[1, 0]$: total $z = 2{\times}1 + 2{\times}0 - 1 = 1$. Sigmoid of 1 is **0.73**. Probably yes.
+- Pixels $[0, 0]$: $z = -1$. Sigmoid of −1 is **0.27**. Probably no.
+
+**The formula.**
+
+$$z = \mathbf{w}\cdot\mathbf{x} + b \qquad a = g(z)$$
+
+$\mathbf{x}$ are the inputs, $\mathbf{w}$ the weights, $b$ the bias, $g$ the activation function, $a$ the neuron's output (its **activation**).
+
+#%% fig neuron
+#%% plan One neuron, two inputs
+1. Write the sigmoid: it squashes any number into the range 0 to 1.
+2. Multiply each input by its weight, add them up, add the bias.
+3. Squash the total.
+4. Check both hand examples.
+
+#%% code
+def sigmoid(z):
+    return 1 / (1 + np.exp(-z))
+
+w, b = np.array([2.0, 2.0]), -1.0
+for x in ([1, 0], [0, 0]):
+    z = w @ np.array(x) + b                     # weighted sum plus bias
+    print(f"inputs {x}: z = {z:+.0f}, output = {sigmoid(z):.2f}")
+
+#%% md
+---
+# 2. Why one neuron is not enough
+
+> **Rao:** "One neuron keeps failing on a simple pattern."
+
+**The story.** A stamp is valid when it has **exactly one** of two marks: mark A or mark B, not both and not neither. This is the "exclusive or" pattern, **XOR**.
+
+| Mark A | Mark B | Valid? |
+|---|---|---|
+| 0 | 0 | 0 |
+| 1 | 0 | 1 |
+| 0 | 1 | 1 |
+| 1 | 1 | 0 |
+
+A single neuron draws one straight line and says "yes" on one side. No single straight line separates the two valid cases from the two invalid ones. Try it on paper.
+
+**In plain words.** Put neurons in **layers**. The first layer builds simple features from the inputs. The next layer combines those features. With a non-linear activation between them, the network can bend its boundary.
+
+**By hand.** Two hidden neurons with **ReLU** (keep positives, turn negatives into 0), then one output:
+
+- $h_1 = \text{ReLU}(A + B)$: "how many marks?"
+- $h_2 = \text{ReLU}(A + B - 1)$: "are both present?"
+- output $= h_1 - 2h_2$
+
+| A | B | $h_1$ | $h_2$ | Output |
+|---|---|---|---|---|
+| 0 | 0 | 0 | 0 | 0 |
+| 1 | 0 | 1 | 0 | 1 |
+| 0 | 1 | 1 | 0 | 1 |
+| 1 | 1 | 2 | 1 | 2 − 2 = 0 |
+
+Three neurons solve what one never can.
+
+#%% fig xor
+#%% md
+> **Named mistake: The Linear Sandwich.** Without an activation function between them, two layers collapse into one: a weighted sum of weighted sums is just another weighted sum. Depth only adds power when a non-linear function sits between the layers.
+
+#%% plan Solve XOR with three neurons
+1. Write ReLU: keep positive numbers, replace negative ones with 0.
+2. Put the four input pairs in a table, one per row.
+3. Hidden layer: two weighted sums, then ReLU.
+4. Output layer: one weighted sum of the two hidden values.
+5. Remove the ReLU and watch it fail, to see the Linear Sandwich.
+
+#%% code
+def relu(z):
+    return np.maximum(0, z)
+
+pairs = np.array([[0, 0], [1, 0], [0, 1], [1, 1]], dtype=float)     # one input pair per row
+W1 = np.array([[1.0, 1.0],            # weights into h1
+               [1.0, 1.0]])           # weights into h2
+b1 = np.array([0.0, -1.0])
+W2 = np.array([1.0, -2.0])
+
+hidden = relu(pairs @ W1.T + b1)
+print("with ReLU   :", hidden @ W2, " (wanted 0 1 1 0)")
+print("without ReLU:", (pairs @ W1.T + b1) @ W2, " <- one straight line cannot do it")
+
+#%% md
+---
+# 3. Activation functions
+
+> **Rao:** "What goes between the layers?"
+
+| Function | Formula | Output range | Use it for |
+|---|---|---|---|
+| **ReLU** | $\max(0, z)$ | 0 to ∞ | the default for hidden layers: cheap, and its slope does not fade for large $z$ |
+| **Leaky ReLU** | $\max(0.01z,\ z)$ | −∞ to ∞ | hidden layers where plain ReLU units get stuck at 0 |
+| **GELU** | $z \cdot \Phi(z)$ | about −0.17 to ∞ | hidden layers in transformers; a smooth ReLU |
+| **tanh** | $\dfrac{e^z - e^{-z}}{e^z + e^{-z}}$ | −1 to 1 | recurrent networks; centred on 0 |
+| **Sigmoid** | $\dfrac{1}{1+e^{-z}}$ | 0 to 1 | the output for a yes/no answer; gates in LSTMs |
+| **Softmax** | $\dfrac{e^{z_k}}{\sum_j e^{z_j}}$ | 0 to 1, summing to 1 | the output for one-of-many classes |
+| **Linear** (none) | $z$ | −∞ to ∞ | the output when predicting a number |
+
+**Why ReLU replaced sigmoid inside networks.** Sigmoid flattens out at both ends, so its slope there is nearly zero. Learning uses that slope (section 6), so a flat sigmoid learns almost nothing. ReLU's slope is exactly 1 for every positive input.
+
+#%% plan Compare the curves and their slopes
+1. Compute each activation over the range −5 to 5.
+2. Compute each slope the same way: a tiny nudge, divided by its size.
+3. Plot the functions on the left and their slopes on the right.
+
+#%% code
+z = np.linspace(-5, 5, 400)
+acts = {"sigmoid": sigmoid, "tanh": np.tanh, "ReLU": relu}
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(9.6, 3.2))
+for (name, g), colour in zip(acts.items(), [BLUE, AQUA, ORANGE]):
+    ax1.plot(z, g(z), color=colour, label=name)
+    ax2.plot(z, (g(z + 1e-4) - g(z - 1e-4)) / 2e-4, color=colour, label=name)
+ax1.set(title="The functions", ylim=(-1.2, 3)); ax1.legend()
+ax2.set(title="Their slopes: sigmoid's fades, ReLU's does not", ylim=(-0.1, 1.2))
+plt.tight_layout(); plt.show()
+
+#%% md
+---
+# 4. Forward propagation: all envelopes at once
+
+> **Rao:** "Run 1,800 envelopes through it at once."
+
+**In plain words.** **Forward propagation** means feeding inputs through the layers, one after another, to get predictions. Stack all the examples as rows of one matrix and each layer becomes a single matrix multiplication for the whole batch.
+
+**Notation used in this sheet**
+
+| Symbol | Meaning | Shape here |
+|---|---|---|
+| $m$ | number of examples in the batch | — |
+| $X$ or $A^{[0]}$ | inputs, one example per row | $(m, 64)$ |
+| $W^{[l]}, b^{[l]}$ | weights and biases of layer $l$ | $(n_{\text{in}}, n_{\text{out}})$ and $(n_{\text{out}},)$ |
+| $Z^{[l]}$ | weighted sums of layer $l$ | $(m, n_{\text{out}})$ |
+| $A^{[l]}$ | activations of layer $l$ | $(m, n_{\text{out}})$ |
+
+**The formula.**
+
+$$Z^{[l]} = A^{[l-1]}W^{[l]} + b^{[l]} \qquad A^{[l]} = g^{[l]}\!\left(Z^{[l]}\right)$$
+
+**By hand: the shapes.** A network 64 → 32 → 10 on a batch of 5 envelopes: $(5, 64)$ times $(64, 32)$ gives $(5, 32)$. Then $(5, 32)$ times $(32, 10)$ gives $(5, 10)$: ten scores per envelope, one per digit.
+
+> **Named mistake: The Shape Surprise.** Most bugs in neural-network code are shape bugs. Before running anything, write the shape you expect next to each line, then print the real one. A bias of shape $(n,)$ added to a matrix of shape $(m, n)$ is correct; a stray $(n, 1)$ silently produces an $(n, n)$ monster.
+
+#%% plan Push a batch through two layers
+1. Create small random weights and zero biases for a 64 → 32 → 10 network.
+2. Layer 1: multiply the batch by the weights, add the bias, apply ReLU.
+3. Layer 2: multiply again and add the bias. These ten numbers per envelope are the raw scores.
+4. Print the shape after every step.
+
+#%% code
+def init(n_in, n_out):
+    """He initialisation (explained in section 8): random weights sized for ReLU layers."""
+    return rng.normal(0, np.sqrt(2 / n_in), (n_in, n_out)), np.zeros(n_out)
+
+W1, b1 = init(64, 32)
+W2, b2 = init(32, 10)
+
+batch = X_train[:5]
+Z1 = batch @ W1 + b1;   A1 = relu(Z1)          # layer 1
+Z2 = A1 @ W2 + b2                               # layer 2: raw scores, called logits
+for name, arr in [("batch", batch), ("W1", W1), ("A1", A1), ("W2", W2), ("scores", Z2)]:
+    print(f"{name:7} {arr.shape}")
+
+#%% md
+---
+# 5. Scoring the answers: softmax and cross-entropy
+
+> **Rao:** "How do we score its answers?"
+
+**In plain words.** The network gives ten raw scores per envelope. **Softmax** turns them into ten probabilities that add up to 1. The **cross-entropy loss** then looks only at the probability given to the *correct* digit: high probability, small loss; low probability, large loss.
+
+**By hand.** Three classes for simplicity. Probabilities after softmax: $[0.7, 0.2, 0.1]$.
+
+- True class is the first: loss $= -\ln(0.7) = $ **0.36**.
+- True class is the third: loss $= -\ln(0.1) = $ **2.30**. The model was confidently wrong and pays for it.
+
+**The formula.**
+
+$$p_k = \frac{e^{z_k}}{\sum_j e^{z_j}} \qquad L = -\ln\left(p_{\text{true class}}\right) \qquad J = \frac{1}{m}\sum_{i=1}^{m} L^{(i)}$$
+
+**Why this formula, and the alternatives**
+
+| Task | Output layer | Loss |
+|---|---|---|
+| One of many classes | softmax | cross-entropy |
+| Yes / no | sigmoid | binary cross-entropy |
+| A number | linear | mean squared error (or mean absolute error, for robustness to outliers) |
+| Several labels at once | one sigmoid per label | binary cross-entropy per label |
+
+> **Named mistake: The Exploding Exponent.** $e^{1000}$ overflows. Always subtract the largest score before exponentiating; the probabilities are unchanged. Frameworks do this for you when you give the loss the raw scores (logits) and not the probabilities.
+
+#%% plan Probabilities and loss
+1. Softmax: subtract each row's largest score, exponentiate, divide by the row total.
+2. Cross-entropy: pick out the probability of the true class for each example, take minus its log, average.
+3. Check the two hand examples.
+4. Score the untrained network. With ten classes and no knowledge, expect about $\ln 10 \approx 2.3$.
+
+#%% code
+def softmax(Z):
+    Z = Z - Z.max(axis=1, keepdims=True)                 # stability: the largest score becomes 0
+    E = np.exp(Z)
+    return E / E.sum(axis=1, keepdims=True)
+
+def cross_entropy(P, y):
+    return -np.log(P[np.arange(len(y)), y] + 1e-12).mean()    # probability of the true class, per row
+
+P = np.array([[0.7, 0.2, 0.1]])
+print("true class 0:", round(cross_entropy(P, np.array([0])), 2), "| true class 2:", round(cross_entropy(P, np.array([2])), 2))
+print("softmax of scores [2, 1, 0]:", softmax(np.array([[2.0, 1.0, 0.0]])).round(2))
+
+probs = softmax(relu(X_train @ W1 + b1) @ W2 + b2)
+print("untrained loss:", round(cross_entropy(probs, y_train), 2), "| ln(10) =", round(np.log(10), 2))

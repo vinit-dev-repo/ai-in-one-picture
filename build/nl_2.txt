@@ -1,0 +1,357 @@
+#%% md
+---
+# 6. Reading in order: recurrent networks
+
+> **Leela:** "Word order matters: 'not good' is not 'good'."
+
+**In plain words.** A **recurrent neural network (RNN)** reads one word at a time and keeps a running summary of everything read so far, called the **hidden state**. At each word it mixes the old summary with the new word to make an updated summary. The same weights are reused at every step, so it can read a sentence of any length.
+
+**By hand.** A one-number RNN with weights 0.5 (for the old summary) and 1 (for the new input), reading the inputs 1, 1, starting from summary 0:
+
+- Step 1: $h_1 = \tanh(0.5 \times 0 + 1 \times 1) = \tanh(1) = $ **0.76**
+- Step 2: $h_2 = \tanh(0.5 \times 0.76 + 1 \times 1) = \tanh(1.38) = $ **0.88**
+
+**The formula.**
+
+$$\mathbf{h}_t = \tanh\left(W_h\,\mathbf{h}_{t-1} + W_x\,\mathbf{x}_t + \mathbf{b}\right)$$
+
+**The weakness.** To learn that a word at the start affects the meaning at the end, the gradient must travel back through every step, shrinking each time: the **vanishing gradient** problem. Plain RNNs forget after a dozen words or so.
+
+| Variant | What it adds | In plain words |
+|---|---|---|
+| **LSTM** | a separate memory cell, with **gates** that decide what to forget, what to store and what to reveal | a notebook the network can write in and leave untouched for many steps |
+| **GRU** | two gates instead of three; no separate cell | a lighter LSTM, often just as good |
+| **Bidirectional** | one RNN reads left to right, another right to left | every word sees both its past and its future |
+| **Stacked (deep)** | the outputs of one RNN feed another | more abstract features |
+
+| Shape of task | Example |
+|---|---|
+| Many inputs → one output | sentiment of a review |
+| One input → many outputs | caption for a photo |
+| Many → many, same length | label each word (part of speech, names) |
+| Many → many, different length | translation, summarising |
+
+#%% fig rnn
+#%% md
+> **Named mistake: The Bottleneck.** A plain RNN must squeeze a whole sentence into one fixed-size vector before producing anything. Long sentences do not fit. This is exactly the problem attention (next section) was invented to solve.
+
+#%% plan Step an RNN by hand, then over a sentence of vectors
+1. The one-number RNN: apply the update rule twice and check the hand results.
+2. Give each word of a review its 4-number vector from section 3.
+3. Start with a hidden state of zeros and random small weights.
+4. Read the words in order, updating the hidden state each time.
+5. Show that changing the word order changes the final state, unlike a bag of words.
+
+#%% code
+h = 0.0
+for x in (1.0, 1.0):
+    h = np.tanh(0.5 * h + 1.0 * x)
+    print("hidden state:", round(float(h), 2))
+
+W_h, W_x = rng.normal(0, 0.5, (6, 6)), rng.normal(0, 0.5, (6, 4))
+
+def read(words):
+    h = np.zeros(6)
+    for w in words:                                    # one word at a time, same weights every step
+        h = np.tanh(W_h @ h + W_x @ vectors[word_id[w]])
+    return h
+
+a = read(["fresh", "not", "stale"]); b = read(["stale", "not", "fresh"])
+print("same words, different order -> different summaries:", not np.allclose(a, b))
+print("bag of words sees them as identical:", (bag_of_words("fresh not stale") == bag_of_words("stale not fresh")).all())
+
+#%% md
+---
+# 7. Translation: sequence-to-sequence and attention
+
+> **Leela:** "Translate reviews from Hindi."
+
+**In plain words.** A **sequence-to-sequence** model has two halves. The **encoder** reads the source sentence. The **decoder** writes the translation one word at a time, each time looking at what it has written so far.
+
+**Attention** removes the bottleneck from section 6. At every word it writes, the decoder looks back over *all* the encoder's states and takes a weighted mix of them, with the largest weights on the source words most relevant right now. When writing "tea" it looks hardest at "चाय".
+
+**Attention, by hand.** Think of a library lookup. You have a **query** (what you are looking for), each shelf has a **key** (its label) and a **value** (its contents).
+
+- Query $\mathbf{q} = [1, 0]$
+- Key 1 $= [1, 0]$ with value 10. Key 2 $= [0, 1]$ with value 20.
+
+1. Score each key by its dot product with the query: 1 and 0.
+2. Divide by $\sqrt{d_k} = \sqrt{2}$: 0.71 and 0.
+3. Softmax turns the scores into weights: **0.67** and **0.33**.
+4. Output is the weighted mix of the values: 0.67 × 10 + 0.33 × 20 = **13.3**.
+
+The query matched key 1 better, so the answer leans towards value 1.
+
+**The formula (scaled dot-product attention).**
+
+$$\text{Attention}(Q, K, V) = \text{softmax}\left(\frac{QK^{\mathsf T}}{\sqrt{d_k}}\right)V$$
+
+$Q$, $K$, $V$ hold one row per query, key and value. Dividing by $\sqrt{d_k}$ (the length of a key vector) keeps the scores from growing with dimension and saturating the softmax.
+
+**Choosing the output words**
+
+| Strategy | How | Trade-off |
+|---|---|---|
+| **Greedy** | always take the most probable next word | fast; can paint itself into a corner |
+| **Beam search** | keep the best $k$ partial sentences at every step | better translations; $k$ times the work |
+| **Sampling** (temperature, top-k, top-p) | pick at random, favouring probable words | more varied; used for creative text |
+
+**Scoring a translation: BLEU.** Count how many of the candidate's word groups (1-grams, 2-grams, ...) also appear in a human reference, and penalise candidates that are too short.
+
+**By hand.** Candidate: "the tea is hot". Reference: "the tea is very hot".
+
+- 1-grams: all 4 appear in the reference: 4/4.
+- 2-grams: "the tea", "tea is" match; "is hot" does not: 2/3.
+- Brevity penalty for 4 words against 5: $e^{1 - 5/4} = 0.78$.
+
+BLEU is cheap and crude. It rewards word overlap, not meaning, so it is being displaced by learned metrics and human or model-based judging.
+
+#%% fig attention
+#%% plan Attention as a function, then BLEU pieces
+1. Write softmax for rows of scores.
+2. Attention: scores = queries times keys, scale, softmax, then mix the values.
+3. Check the library-lookup example by hand.
+4. Count matching n-grams between a candidate and a reference translation.
+5. Compute the brevity penalty.
+
+#%% code
+def softmax(x):
+    e = np.exp(x - x.max(axis=-1, keepdims=True))
+    return e / e.sum(axis=-1, keepdims=True)
+
+def attention(Q, K, V):
+    scores = Q @ K.T / np.sqrt(K.shape[-1])            # how well each query matches each key
+    weights = softmax(scores)                           # each row sums to 1
+    return weights @ V, weights                         # weighted mix of the values
+
+out, weights = attention(np.array([[1.0, 0.0]]), np.array([[1.0, 0.0], [0.0, 1.0]]), np.array([[10.0], [20.0]]))
+print("weights:", weights.round(2), "| output:", out.round(1), " (by hand: 0.67, 0.33 -> 13.3)")
+
+def ngram_precision(candidate, reference, n):
+    grams = lambda words: Counter(zip(*[words[i:] for i in range(n)]))
+    c, r = grams(candidate.split()), grams(reference.split())
+    return sum(min(count, r[g]) for g, count in c.items()), sum(c.values())
+
+cand, ref = "the tea is hot", "the tea is very hot"
+print("1-grams:", ngram_precision(cand, ref, 1), "| 2-grams:", ngram_precision(cand, ref, 2),
+      "| brevity penalty:", round(float(np.exp(1 - len(ref.split()) / len(cand.split()))), 2))
+
+#%% md
+---
+# 8. The transformer
+
+> **Leela:** "What is this transformer everyone uses?"
+
+**In plain words.** The transformer keeps attention and throws away recurrence. Instead of reading word by word, every word looks at every other word **at the same time**. This is **self-attention**: the queries, keys and values all come from the same sentence. Two consequences made it take over the field: it handles long-range links directly, and it trains in parallel on GPUs.
+
+**What one transformer block does**
+
+1. **Self-attention.** Each word gathers information from the words relevant to it. In "the tea was cold so I returned **it**", the vector for "it" pulls in "tea".
+2. **Add and normalise.** Add the block's input back (a residual connection) and normalise.
+3. **Feed-forward layer.** A small two-layer network applied to each word separately.
+4. **Add and normalise** again.
+
+Stack 6 to 100 of these blocks.
+
+| Piece | Why it is there |
+|---|---|
+| **Multi-head attention** | several attention layers side by side, each free to track a different relation (subject of the verb, what "it" refers to, ...) |
+| **Positional encoding** | attention alone cannot tell "dog bites man" from "man bites dog"; a position signal is added to each word vector |
+| **Residual connections and layer normalisation** | keep very deep stacks trainable |
+| **Masking** | in a decoder, a word may not look at words that come after it |
+
+**Positional encoding.** The original design adds waves of different wavelengths, so every position gets a unique pattern:
+
+$$PE(pos, 2i) = \sin\left(\frac{pos}{10000^{2i/d}}\right) \qquad PE(pos, 2i+1) = \cos\left(\frac{pos}{10000^{2i/d}}\right)$$
+
+Many current models use learned or **rotary** position encodings (RoPE) instead; the purpose is the same.
+
+#%% fig block
+#%% md
+> **Named mistake: Forgetting the Mask.** If a model being trained to predict the next word is allowed to attend to that next word, it simply copies it, scores perfectly in training, and is useless afterwards. The **causal mask** hides future positions.
+
+#%% plan Self-attention over a whole sentence
+1. Take a review and stack its word vectors: one row per word.
+2. Add a positional encoding to each row.
+3. Self-attention: use the same matrix as queries, keys and values.
+4. Check the shapes: the output has one row per word, the weights are a word-by-word table.
+5. Apply a causal mask so each word sees only itself and earlier words.
+6. Plot both weight tables.
+
+#%% code
+def positional_encoding(length, d):
+    pos, i = np.arange(length)[:, None], np.arange(d)[None, :]
+    angle = pos / 10000 ** (2 * (i // 2) / d)
+    return np.where(i % 2 == 0, np.sin(angle), np.cos(angle))
+
+words = tokenise("the tea is fresh and aromatic")
+X = np.array([vectors[word_id[w]] for w in words])              # (6 words, 4 numbers)
+X = X / np.abs(X).max() + positional_encoding(len(words), 4)    # word meaning + word position
+
+out, A = attention(X, X, X)                                      # self-attention: Q = K = V
+print("input", X.shape, "-> output", out.shape, "| attention table", A.shape, "| rows sum to", A.sum(axis=1).round(2))
+
+def causal_attention(X):
+    scores = X @ X.T / np.sqrt(X.shape[-1])
+    scores[np.triu(np.ones_like(scores, dtype=bool), k=1)] = -np.inf     # hide every later word
+    return softmax(scores)
+
+fig, axes = plt.subplots(1, 2, figsize=(9.6, 3.6))
+for ax, table, title in zip(axes, [A, causal_attention(X)], ["Self-attention: every word sees every word", "Causal mask: no looking ahead"]):
+    ax.imshow(table, cmap="Blues", vmin=0, vmax=1)
+    ax.set_xticks(range(len(words)), words, rotation=45); ax.set_yticks(range(len(words)), words)
+    ax.set_title(title); ax.grid(False)
+plt.tight_layout(); plt.show()
+
+#%% md
+---
+# 9. Standing on pretrained models
+
+> **Leela:** "Do I have to train it myself?"
+
+**In plain words.** No. A model is first **pretrained** on a mountain of unlabelled text with a task that needs no human labels, such as "fill in the hidden word" or "predict the next word". It learns grammar, facts and meaning along the way. You then **fine-tune** it on your small labelled set, or simply prompt it.
+
+**Subword tokens.** Modern models do not split on spaces. They split text into frequent pieces: "aromatic" might become "arom" + "atic". Common words stay whole; rare words break into parts; nothing is ever "unknown". The usual method is **byte-pair encoding (BPE)**: start from single characters and repeatedly merge the most frequent neighbouring pair.
+
+**By hand.** The words "chai chai chain chair", as characters. The pair "c h" occurs 4 times, "h a" 4 times, "a i" 4 times. Merge "c" + "h" into "ch". Now "ch a" occurs 4 times: merge into "cha". Then "cha i" into "chai". After three merges, "chai" is a single token and "chain" is "chai" + "n".
+
+**Three families of transformer**
+
+| Family | Sees | Pretraining task | Good at | Examples |
+|---|---|---|---|---|
+| **Encoder-only** | the whole text, both directions | fill in masked words | understanding: classify, tag, search, embed | BERT, RoBERTa, DeBERTa |
+| **Decoder-only** | only what came before | predict the next token | generating text; with prompting, almost anything | GPT family, Llama, Claude, Gemini |
+| **Encoder-decoder** | encoder sees all; decoder writes | turn one text into another | translate, summarise | T5, BART |
+
+**Ways to adapt a pretrained model**
+
+| Method | What changes | When |
+|---|---|---|
+| **Use its embeddings as features** | nothing; train a small classifier on top | very little data; fastest |
+| **Fine-tune everything** | all weights, small learning rate | enough data and a GPU |
+| **Parameter-efficient tuning (LoRA, adapters)** | a few small added matrices | large models; cheap to store one per task |
+| **Prompting, few-shot** | nothing; examples go in the prompt | no training budget; see `07` |
+
+**Fine-tuning with Hugging Face Transformers** (for reading; not run here):
+
+```python
+from transformers import AutoTokenizer, AutoModelForSequenceClassification, Trainer, TrainingArguments
+
+name = "distilbert-base-uncased"
+tokenizer = AutoTokenizer.from_pretrained(name)
+model = AutoModelForSequenceClassification.from_pretrained(name, num_labels=2)     # new 2-class head on a pretrained body
+
+encoded = dataset.map(lambda batch: tokenizer(batch["text"], truncation=True), batched=True)
+trainer = Trainer(model=model, train_dataset=encoded["train"], eval_dataset=encoded["test"],
+                  args=TrainingArguments(output_dir="out", learning_rate=2e-5, num_train_epochs=3))
+trainer.train()
+```
+
+**Other classic NLP tasks, in one line each**
+
+| Task | What it does | Usual approach now |
+|---|---|---|
+| Part-of-speech tagging | label each word as noun, verb, ... | once hidden Markov models and the Viterbi algorithm; now a fine-tuned encoder |
+| Named-entity recognition | find names of people, places, products | fine-tuned encoder, or a prompted LLM |
+| Question answering | find or write the answer to a question | retrieval plus a generator (RAG, in `07`) |
+| Summarising, translating | shorter text, or another language | encoder-decoder or decoder-only models |
+| Semantic search | find texts by meaning, not exact words | sentence embeddings and cosine similarity |
+| Duplicate detection | are these two questions the same? | Siamese encoders trained with a triplet-style loss |
+
+#%% fig families
+#%% md
+> **Named mistake: The Mismatched Tokeniser.** A model only understands the token ids of the tokeniser it was trained with. Pair it with a different tokeniser and every id means something else: the model runs and produces rubbish. Always load the tokeniser and the model from the same name.
+
+#%% plan Learn subword merges with byte-pair encoding
+1. Split each word into characters, with a marker at the end of the word.
+2. Count every pair of neighbouring symbols across all the words.
+3. Merge the most frequent pair into one new symbol, everywhere.
+4. Repeat three times and print the merges.
+5. Show how the words are now split.
+
+#%% code
+def bpe(words, merges):
+    corpus = [list(w) + ["_"] for w in words]                     # "_" marks the end of a word
+    learned = []
+    for _ in range(merges):
+        pairs = Counter(pair for w in corpus for pair in zip(w, w[1:]))
+        (a, b), count = pairs.most_common(1)[0]                   # the most frequent neighbouring pair
+        learned.append((a + b, count))
+        for w in corpus:                                          # merge it everywhere
+            i = 0
+            while i < len(w) - 1:
+                if w[i] == a and w[i + 1] == b:
+                    w[i:i + 2] = [a + b]
+                else:
+                    i += 1
+    return learned, corpus
+
+learned, split = bpe("chai chai chain chair".split(), merges=3)
+print("merges, with how often the pair occurred:", learned)
+print("words after merging:", [" ".join(w) for w in split])
+
+#%% md
+---
+# 10. Quick reference
+
+## Every idea in one table
+
+| Idea | Formula | Picture it as |
+|---|---|---|
+| Bag of words | counts per vocabulary word | words shaken in a bag |
+| TF-IDF | count $\times \ln(N / \text{df})$ | rare words speak louder |
+| Naive Bayes | $\sum \ln\frac{P(w \mid +)}{P(w \mid -)}$ | each word casts a weighted vote |
+| Cosine similarity | $\frac{\mathbf{a}\cdot\mathbf{b}}{\lVert\mathbf{a}\rVert\lVert\mathbf{b}\rVert}$ | the angle between two meanings |
+| Edit distance | cheapest of delete, insert, replace | fewest keystrokes to fix a typo |
+| Bigram model | $\text{count}(ab)/\text{count}(a)$ | what usually comes next |
+| Perplexity | $P(\text{text})^{-1/N}$ | how many choices the model is torn between |
+| RNN step | $\mathbf{h}_t = \tanh(W_h\mathbf{h}_{t-1} + W_x\mathbf{x}_t)$ | a running summary |
+| Attention | $\text{softmax}(QK^{\mathsf T}/\sqrt{d_k})\,V$ | a soft lookup: mix the values whose keys match |
+| Transformer block | attention, add & norm, feed-forward, add & norm | every word consults every other, then thinks |
+| BPE | merge the most frequent pair, repeat | building words from common pieces |
+
+## Which approach first?
+
+| Your situation | Start with |
+|---|---|
+| Classify short texts, little data | TF-IDF + logistic regression |
+| Classify, and accuracy matters | fine-tune a small encoder (DistilBERT, DeBERTa) |
+| Search by meaning | sentence embeddings + cosine similarity |
+| Extract names, dates, amounts | fine-tuned encoder, or a prompted LLM with a fixed output format |
+| Summarise, translate, rewrite, answer | a large language model; see `07` |
+| Fix typos, match near-duplicates | edit distance, or character n-grams |
+
+## The named mistakes
+
+| Mistake | One-line cure |
+|---|---|
+| The Vanishing Not | check what stop-word removal deletes |
+| The Unseen Word Zero | smooth the counts |
+| One Vector per Word | use contextual embeddings when a word has several senses |
+| The Impossible Sentence | smooth n-gram models, or use a neural model |
+| The Bottleneck | use attention instead of one fixed summary vector |
+| Forgetting the Mask | hide future tokens when training a next-token model |
+| The Mismatched Tokeniser | load tokeniser and model from the same name |
+
+## Final mastery check
+
+**1. Conceptual.** Why can a transformer be trained much faster than an RNN on the same text, and what did it need to add to make up for dropping recurrence?
+
+<details><summary>Answer</summary>
+
+An RNN must process word 1 before word 2 before word 3, so its steps cannot run in parallel. A transformer's self-attention handles every position at once, which suits GPUs. Having dropped the step-by-step order, it has no built-in sense of position, so it adds a positional encoding to every token.
+</details>
+
+**2. Coding.** Using `attention`, compute the output for query [0, 1] with the same two keys and values as the hand example. Predict the answer first.
+
+<details><summary>Answer</summary>
+
+```python
+out, w = attention(np.array([[0.0, 1.0]]), np.array([[1.0, 0.0], [0.0, 1.0]]), np.array([[10.0], [20.0]]))
+print(w.round(2), out.round(1))      # weights [0.33 0.67], output 16.7
+```
+
+The query now matches key 2, so the weights swap and the answer leans towards 20.
+</details>
+
+**Where next:** `07-generative-ai-llms-rag-agents` picks up from the decoder-only transformer and follows it to large language models, retrieval and agents.

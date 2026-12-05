@@ -1,0 +1,455 @@
+#%% md
+---
+# 6. Backpropagation: learning from a mistake
+
+> **Rao:** "How does it learn from a mistake?"
+
+**In plain words.** After a wrong answer, every weight in the network shares some of the blame. **Backpropagation** works out each weight's share by walking backwards from the loss to the inputs, using the chain rule: multiply the slopes along the path. Then gradient descent nudges every weight a little in the direction that reduces the loss.
+
+**By hand: the smallest possible network.** One weight, no activation. Prediction $\hat{y} = w\,x$, loss $J = (\hat{y} - y)^2$, with $x = 2$, $y = 10$, $w = 3$.
+
+*Forward:* $\hat{y} = 6$. Error $= 6 - 10 = -4$. Loss $= 16$.
+
+*Backward:*
+
+- How does the loss change with the prediction? $\partial J/\partial\hat{y} = 2 \times (-4) = -8$.
+- How does the prediction change with the weight? $\partial\hat{y}/\partial w = x = 2$.
+- Multiply along the chain: $\partial J/\partial w = -8 \times 2 = $ **−16**.
+
+*Update* with learning rate 0.1: $w \leftarrow 3 - 0.1 \times (-16) = $ **4.6**. New prediction 9.2, new loss 0.64.
+
+**The formulas for a full layer.** Let $dZ^{[l]}$ mean "slope of the loss with respect to $Z^{[l]}$".
+
+$$dZ^{[L]} = \frac{1}{m}\left(P - Y\right) \qquad\text{(softmax with cross-entropy: prediction minus truth)}$$
+
+$$dW^{[l]} = A^{[l-1]\,\mathsf T}\,dZ^{[l]} \qquad db^{[l]} = \textstyle\sum_{\text{rows}} dZ^{[l]} \qquad dZ^{[l-1]} = \left(dZ^{[l]}\,W^{[l]\,\mathsf T}\right)\odot g'\!\left(Z^{[l-1]}\right)$$
+
+Read the last one aloud: pass the blame back through the weights, then switch it off wherever the activation's slope was zero.
+
+#%% fig backprop
+#%% md
+> **Named mistake: Trusting Untested Gradients.** A sign error in backprop still produces numbers, and the network may even train a little. Always run a **gradient check** once: nudge one weight by a tiny amount, measure how the loss really changes, and compare with what backprop claims.
+
+#%% plan Backprop on the one-weight example, then on the digit network
+1. One-weight example: forward, then the two slopes, then their product, then the update.
+2. Digit network forward pass, keeping every intermediate value (backprop needs them).
+3. Start the blame at the output: predicted probabilities minus the true one-hot labels.
+4. Walk it back: slopes for layer 2's weights, then through the ReLU, then for layer 1's weights.
+5. Gradient check: nudge one weight and compare the real change in loss with backprop's claim.
+
+#%% code
+# 1. The one-weight example
+x, y, w = 2.0, 10.0, 3.0
+y_hat = w * x; J = (y_hat - y) ** 2
+dJ_dyhat = 2 * (y_hat - y); dyhat_dw = x
+dJ_dw = dJ_dyhat * dyhat_dw
+w_new = w - 0.1 * dJ_dw
+print(f"loss {J:g} | dJ/dw {dJ_dw:g} | new w {w_new:g} | new loss {(w_new * x - y) ** 2:.2f}")
+
+def forward(params, X):
+    W1, b1, W2, b2 = params
+    Z1 = X @ W1 + b1; A1 = relu(Z1)
+    P = softmax(A1 @ W2 + b2)
+    return P, (X, Z1, A1)                       # the cache: values backprop will need
+
+def backward(params, cache, P, y):
+    W1, b1, W2, b2 = params
+    X, Z1, A1 = cache
+    m = len(y)
+    dZ2 = P.copy(); dZ2[np.arange(m), y] -= 1; dZ2 /= m      # prediction minus truth
+    dW2, db2 = A1.T @ dZ2, dZ2.sum(axis=0)
+    dZ1 = (dZ2 @ W2.T) * (Z1 > 0)                            # back through the weights, then the ReLU switch
+    dW1, db1 = X.T @ dZ1, dZ1.sum(axis=0)
+    return [dW1, db1, dW2, db2]
+
+params = [W1, b1, W2, b2]
+P, cache = forward(params, X_train)
+grads = backward(params, cache, P, y_train)
+
+# 5. Gradient check on one weight
+i, j, eps = 20, 5, 1e-5
+W1[i, j] += eps; up = cross_entropy(forward(params, X_train)[0], y_train)
+W1[i, j] -= 2 * eps; down = cross_entropy(forward(params, X_train)[0], y_train)
+W1[i, j] += eps
+print(f"backprop says {grads[0][i, j]:.8f} | nudging says {(up - down) / (2 * eps):.8f}")
+assert np.isclose(grads[0][i, j], (up - down) / (2 * eps), atol=1e-7)
+
+#%% md
+---
+# 7. Training faster
+
+> **Rao:** "Training is slow."
+
+**In plain words.** One pass over the whole training set is an **epoch**. Computing the gradient on every example before each tiny step is wasteful. Use a **mini-batch**: a random handful of examples gives a rough but cheap estimate of the gradient, so you can take many steps per epoch.
+
+| Variant | Examples per step | Character |
+|---|---|---|
+| Batch gradient descent | all $m$ | smooth, slow per step |
+| Stochastic gradient descent (SGD) | 1 | very noisy, cannot use fast matrix code |
+| **Mini-batch** | 32 to 512, usually a power of 2 | the practical choice |
+
+**Smarter steps.** Plain gradient descent zig-zags across narrow valleys. Three ideas fix it.
+
+**Momentum, by hand.** Keep a running average of recent gradients: $v \leftarrow 0.9\,v + 0.1\,g$. Feed it gradients 10, 10, 10 starting from $v = 0$: you get 1, 1.9, 2.71. It builds up speed in a steady direction, and gradients that keep flipping sign cancel out.
+
+| Optimiser | Idea | Notes |
+|---|---|---|
+| **SGD with momentum** | step along a running average of gradients | simple; still strong for vision models |
+| **RMSprop** | divide each weight's step by the recent size of its gradients | steep directions get smaller steps |
+| **Adam** | momentum and RMSprop together, with a correction for the first few steps | the usual default; learning rate around 0.001 |
+| **AdamW** | Adam with weight decay applied separately from the gradient | the standard for transformers and most modern training |
+
+$$\text{Adam:}\quad v \leftarrow \beta_1 v + (1-\beta_1)g \qquad s \leftarrow \beta_2 s + (1-\beta_2)g^2 \qquad w \leftarrow w - \alpha\,\frac{\hat{v}}{\sqrt{\hat{s}} + \epsilon}$$
+
+$\hat{v}$ and $\hat{s}$ are $v$ and $s$ divided by $(1 - \beta^t)$, which corrects their slow start from zero.
+
+**Learning-rate schedules.** Take big steps early and small steps late. Common shapes: step decay, cosine decay, and **warm-up** (start tiny for the first few hundred steps, then decay), which is standard for transformers.
+
+#%% fig minibatch
+#%% md
+> **Named mistake: The Unshuffled Deck.** If the training set is sorted by digit, every mini-batch contains one class and the network lurches from one to the next. Shuffle the data at the start of every epoch.
+
+#%% plan Train the digit network with mini-batches and Adam
+1. Check the momentum arithmetic from the hand example.
+2. Write one Adam step: update the two running averages, correct them, move the weights.
+3. For each epoch: shuffle, cut the data into mini-batches of 64.
+4. For each mini-batch: forward, backward, Adam step.
+5. After each epoch, record the training loss and the accuracy on the dev set.
+6. Train a second copy with plain gradient descent, to compare.
+
+#%% code
+v = 0.0
+for g in (10, 10, 10):
+    v = 0.9 * v + 0.1 * g
+    print("momentum average:", round(v, 2))
+
+def accuracy(params, X, y):
+    return (forward(params, X)[0].argmax(axis=1) == y).mean()
+
+def train(optimiser, epochs=30, lr=None, batch=64, seed=0):
+    r = np.random.default_rng(seed)
+    params = [r.normal(0, np.sqrt(2 / 64), (64, 32)), np.zeros(32), r.normal(0, np.sqrt(2 / 32), (32, 10)), np.zeros(10)]
+    V = [np.zeros_like(p) for p in params]; S = [np.zeros_like(p) for p in params]; t = 0
+    history = []
+    for epoch in range(epochs):
+        order = r.permutation(len(X_train))                      # shuffle every epoch
+        for start in range(0, len(order), batch):
+            idx = order[start:start + batch]
+            P, cache = forward(params, X_train[idx])
+            grads = backward(params, cache, P, y_train[idx])
+            t += 1
+            for k, g in enumerate(grads):
+                if optimiser == "sgd":
+                    params[k] -= lr * g
+                else:                                            # Adam
+                    V[k] = 0.9 * V[k] + 0.1 * g
+                    S[k] = 0.999 * S[k] + 0.001 * g * g
+                    params[k] -= lr * (V[k] / (1 - 0.9 ** t)) / (np.sqrt(S[k] / (1 - 0.999 ** t)) + 1e-8)
+        history.append((cross_entropy(forward(params, X_train)[0], y_train), accuracy(params, X_dev, y_dev)))
+    return params, np.array(history)
+
+sgd_params, sgd_hist = train("sgd", lr=0.05)
+adam_params, adam_hist = train("adam", lr=0.003)
+
+fig, ax = plt.subplots()
+ax.plot(sgd_hist[:, 0], color=BLUE, label="plain mini-batch SGD")
+ax.plot(adam_hist[:, 0], color=ORANGE, label="Adam")
+ax.set(title="Training loss per epoch", xlabel="epoch", ylabel="loss", yscale="log"); ax.legend(); plt.show()
+print(f"dev accuracy after 30 epochs: SGD {sgd_hist[-1, 1]:.3f} | Adam {adam_hist[-1, 1]:.3f}")
+
+#%% md
+---
+# 8. Making deep networks trainable
+
+> **Rao:** "Deeper networks refuse to train."
+
+**In plain words.** A signal passing through many layers is multiplied again and again. If each layer shrinks it slightly, it fades to nothing; if each layer grows it slightly, it blows up. The same happens to gradients on the way back. These are the **vanishing** and **exploding gradient** problems.
+
+**By hand.** Multiply by 0.5 ten times: $0.5^{10} \approx 0.001$. Multiply by 1.5 ten times: $1.5^{10} \approx 58$. Ten layers is shallow by today's standards.
+
+| Cure | What it does | Where |
+|---|---|---|
+| **Normalise the inputs** | give every feature mean 0 and similar spread, so the loss surface is round | always |
+| **He initialisation** | start weights with variance $2/n_{\text{in}}$, which keeps ReLU signals steady | ReLU layers |
+| **Xavier (Glorot) initialisation** | variance $1/n_{\text{in}}$ | tanh and sigmoid layers |
+| **Batch normalisation** | re-centre and re-scale each layer's outputs using the mini-batch's statistics | CNNs |
+| **Layer normalisation** | the same, per example instead of per batch | transformers, RNNs |
+| **Residual connections** | add a layer's input to its output, $y = x + F(x)$, giving gradients a shortcut | every deep network since ResNet |
+| **Gradient clipping** | cap the size of the gradient | RNNs, transformers |
+
+> **Named mistake: The Symmetry Trap.** If every weight starts at zero, every neuron in a layer computes the same thing, receives the same gradient, and stays identical forever. Weights must start random. Biases may start at zero.
+
+#%% plan Watch a signal travel through 30 layers
+1. Make a batch of random inputs.
+2. Push it through 30 ReLU layers three times: with weights that are too small, too large, and He-sized.
+3. Record the spread (standard deviation) of the signal after every layer.
+4. Plot the three curves on a log scale.
+
+#%% code
+signal = rng.normal(size=(500, 256))
+fig, ax = plt.subplots()
+for label, scale, colour in [("too small: 0.5 / sqrt(n)", 0.5, BLUE), ("He: 2 / n", np.sqrt(2), AQUA), ("too large: 2.5 / sqrt(n)", 2.5, ORANGE)]:
+    a, spread = signal, []
+    for layer in range(30):
+        a = relu(a @ rng.normal(0, scale / np.sqrt(256), (256, 256)))
+        spread.append(a.std())
+    ax.plot(spread, color=colour, label=label)
+ax.set(title="Size of the signal after each layer", xlabel="layer", ylabel="standard deviation", yscale="log")
+ax.legend(); plt.show()
+
+#%% md
+**Read the plot.** Only the He-sized weights keep the signal alive through all 30 layers. The other two fade to zero or explode.
+
+---
+# 9. Regularisation: generalising to new envelopes
+
+> **Rao:** "Perfect on old envelopes, poor on new ones."
+
+**In plain words.** A network with enough weights can memorise its training set. **Regularisation** is anything that makes memorising harder, so the network has to learn patterns that carry over to new data.
+
+| Technique | In plain words | Knob |
+|---|---|---|
+| **More data** | the surest cure | — |
+| **Data augmentation** | make new examples by altering real ones: shift, rotate, crop, add noise | which changes are realistic |
+| **L2 / weight decay** | a small tax on large weights | $\lambda$, often $10^{-4}$ to $10^{-2}$ |
+| **Dropout** | during training, switch off a random share of neurons at every step | keep probability, 0.5 to 0.9 |
+| **Early stopping** | stop when the dev loss stops improving, and keep the best weights | patience, in epochs |
+| **Label smoothing** | train towards 0.9 instead of 1.0, to curb overconfidence | 0.1 |
+
+**Dropout, by hand.** A layer outputs $[4, 2, 6, 8, 10]$ and the keep probability is 0.8. This step's random mask keeps units 1, 2, 4, 5 and drops unit 3: $[4, 2, 0, 8, 10]$. Divide by 0.8 so the expected total is unchanged: $[5, 2.5, 0, 10, 12.5]$. At test time nothing is dropped and nothing is divided. This is **inverted dropout**.
+
+Why it works: no neuron can rely on one particular partner being present, so each learns something useful by itself.
+
+#%% fig dropout
+#%% md
+> **Named mistake: Dropout at Exam Time.** Dropout and batch normalisation behave differently in training and in use. Forgetting to switch the model to evaluation mode (`model.eval()` in PyTorch) leaves dropout on and gives noisy, worse predictions.
+
+#%% plan See overfitting, then early stopping
+1. Check the inverted-dropout arithmetic.
+2. Train on only 150 envelopes so memorising is easy, for 300 epochs.
+3. Record training loss and dev loss each epoch.
+4. Find the epoch where the dev loss was lowest. That is where early stopping would have stopped.
+5. Plot both curves and mark that epoch.
+
+#%% code
+layer_out, keep = np.array([4.0, 2.0, 6.0, 8.0, 10.0]), 0.8
+mask = np.array([1, 1, 0, 1, 1])
+print("after inverted dropout:", layer_out * mask / keep)
+
+r = np.random.default_rng(1)
+small_X, small_y = X_train[:150], y_train[:150]
+params = [r.normal(0, np.sqrt(2 / 64), (64, 64)), np.zeros(64), r.normal(0, np.sqrt(2 / 64), (64, 10)), np.zeros(10)]
+curve = []
+for epoch in range(300):
+    P, cache = forward(params, small_X)
+    for p, g in zip(params, backward(params, cache, P, small_y)):
+        p -= 0.5 * g
+    curve.append((cross_entropy(P, small_y), cross_entropy(forward(params, X_dev)[0], y_dev)))
+curve = np.array(curve); best = int(curve[:, 1].argmin())
+
+fig, ax = plt.subplots()
+ax.plot(curve[:, 0], color=BLUE, label="training loss")
+ax.plot(curve[:, 1], color=ORANGE, label="dev loss")
+ax.axvline(best, color=MUTED, linewidth=1)
+ax.annotate(f"stop here: epoch {best}", (best, curve[best, 1]), xytext=(8, 22), textcoords="offset points", color=INK, fontsize=9)
+ax.set(title="Training loss keeps falling; dev loss stopped improving long ago", xlabel="epoch", ylabel="loss", yscale="log"); ax.legend(); plt.show()
+print(f"dev loss: best {curve[best, 1]:.3f} at epoch {best} | at the end {curve[-1, 1]:.3f} | training loss at the end {curve[-1, 0]:.3f}")
+
+#%% md
+**Read the plot.** After the first 50 or so epochs the dev loss is flat while the training loss keeps dropping tenfold. Everything the network learns in that stretch is memorised detail of the 150 training envelopes, useless on new ones. Early stopping keeps the weights from the best dev epoch and saves the wasted training time.
+
+#%% md
+---
+# 10. What to try next
+
+> **Rao:** "What do we try next?"
+
+**The basic recipe.** Compare three numbers: human-level error, training error, dev error.
+
+| Symptom | Diagnosis | Try, in this order |
+|---|---|---|
+| Training error far above human level | high **bias** | bigger network, train longer, better optimiser or architecture |
+| Dev error far above training error | high **variance** | more data, augmentation, regularisation, smaller network |
+| Dev fine, test or real-world poor | **data mismatch** | make dev and test sets look like real use; add realistic data to training |
+
+With deep learning the two are less of a trade-off than in classical ML: a bigger network reduces bias, and more data reduces variance, and you can usually do both.
+
+**Choosing hyperparameters**
+
+| Advice | Why |
+|---|---|
+| Tune the **learning rate** first | nothing else matters as much |
+| Search at **random**, not on a grid | a grid wastes most trials repeating values of the unimportant knobs |
+| Search on a **log scale** | 0.0001, 0.001, 0.01, 0.1 are evenly spaced in effect; 0.01, 0.02, 0.03 are not |
+| Go **coarse to fine** | find the promising region, then search inside it |
+| Use **one number** to judge | pick a single metric before starting, plus any limits such as "under 100 ms" |
+
+**Strategy that saves months**
+
+| Idea | Meaning |
+|---|---|
+| **Error analysis** | read 100 dev mistakes and count them by cause before choosing what to fix |
+| **Transfer learning** | start from a network trained on a huge related dataset; retrain only the last layers on your small one |
+| **Dev and test from the same source** | otherwise you aim at one target and get judged on another |
+| **End-to-end or pipeline?** | one big network needs a lot of data; hand-designed stages need less |
+
+#%% plan Search the learning rate on a log scale
+1. Pick eight learning rates spread evenly on a log scale between 0.0001 and 0.3.
+2. Train a fresh network for 10 epochs with each.
+3. Record the dev accuracy and plot it against the learning rate.
+
+#%% code
+rates = np.logspace(-4, np.log10(0.3), 8)
+scores = [train("adam", epochs=10, lr=lr)[1][-1, 1] for lr in rates]
+fig, ax = plt.subplots()
+ax.plot(rates, scores, color=BLUE, marker="o", markersize=4)
+ax.set(title="Dev accuracy against learning rate (Adam, 10 epochs)", xlabel="learning rate (log scale)", ylabel="dev accuracy", xscale="log")
+plt.show()
+print("best learning rate tried:", round(float(rates[int(np.argmax(scores))]), 4))
+
+#%% md
+---
+# 11. The family of architectures
+
+> **Rao:** "Is this the only kind of network?"
+
+The network built here is a **multilayer perceptron (MLP)**: every neuron connects to every neuron in the next layer. Other architectures build knowledge of the data's shape into the wiring.
+
+#%% fig families
+#%% md
+| Architecture | Built-in assumption | Typical data | Covered in |
+|---|---|---|---|
+| **MLP** | none | tables, small feature vectors | this sheet |
+| **CNN** (convolutional) | nearby pixels belong together; a pattern means the same wherever it appears | images, audio spectrograms | `05-computer-vision` |
+| **RNN, LSTM, GRU** (recurrent) | data arrives in order; carry a memory forward | time series, older language models | `06-natural-language-processing` |
+| **Transformer** | any element may need to look at any other (**attention**) | text, and now images, audio, video | `06` and `07-generative-ai-llms-rag-agents` |
+| **Autoencoder** | squeeze the input through a narrow middle and rebuild it | compression, anomaly detection | — |
+| **GAN** | a generator and a critic train against each other | image generation (earlier generation of tools) | — |
+| **Diffusion model** | learn to remove noise step by step | today's image, audio and video generators | `07` |
+
+---
+# 12. The real tools
+
+> **Rao:** "Now use the real tools."
+
+Frameworks do three things you did by hand: they store the weights, they compute every gradient automatically (**autograd**), and they run on GPUs. The model below is the same 64 → 32 → 10 network.
+
+**PyTorch** (shown for reading; it is not run in this notebook):
+
+```python
+import torch
+from torch import nn
+
+model = nn.Sequential(nn.Linear(64, 32), nn.ReLU(), nn.Dropout(0.2), nn.Linear(32, 10))
+optimiser = torch.optim.AdamW(model.parameters(), lr=3e-3, weight_decay=1e-2)
+loss_fn = nn.CrossEntropyLoss()                    # takes raw scores; applies softmax internally
+
+for epoch in range(30):
+    model.train()                                  # dropout ON
+    for xb, yb in train_loader:                    # mini-batches, shuffled
+        optimiser.zero_grad()                      # clear old gradients
+        loss = loss_fn(model(xb), yb)              # forward
+        loss.backward()                            # backprop, done for you
+        optimiser.step()                           # update the weights
+    model.eval()                                   # dropout OFF for evaluation
+```
+
+**Keras** (also for reading):
+
+```python
+import keras
+model = keras.Sequential([keras.layers.Dense(32, activation="relu"), keras.layers.Dropout(0.2), keras.layers.Dense(10)])
+model.compile(optimizer=keras.optimizers.AdamW(3e-3), loss=keras.losses.SparseCategoricalCrossentropy(from_logits=True), metrics=["accuracy"])
+model.fit(X_train, y_train, validation_data=(X_dev, y_dev), epochs=30, batch_size=64,
+          callbacks=[keras.callbacks.EarlyStopping(patience=5, restore_best_weights=True)])
+```
+
+| Your NumPy code | PyTorch | Keras |
+|---|---|---|
+| `X @ W + b` | `nn.Linear` | `layers.Dense` |
+| `relu`, `softmax` | `nn.ReLU`, inside `CrossEntropyLoss` | `activation="relu"`, `from_logits=True` |
+| `backward(...)` | `loss.backward()` | inside `model.fit` |
+| the Adam update | `torch.optim.AdamW` | `keras.optimizers.AdamW` |
+| the epoch and mini-batch loops | your own loop over a `DataLoader` | `model.fit` |
+
+**Current practice worth knowing**
+
+| Practice | Why |
+|---|---|
+| AdamW with warm-up and cosine decay | the default recipe for most new models |
+| Mixed precision (16-bit floats) | roughly halves memory and speeds up training on modern GPUs |
+| Start from a pretrained model | training from scratch is now the exception |
+| `torch.compile`, and Keras 3 running on PyTorch, JAX or TensorFlow | faster execution; one model definition, several back ends |
+
+The final score, with scikit-learn's ready-made MLP alongside for comparison:
+
+#%% plan Final score on the test set
+1. Score the Adam-trained NumPy network on the test envelopes, which it has never seen.
+2. Train scikit-learn's `MLPClassifier` with the same layer sizes.
+3. Print both accuracies.
+
+#%% code
+from sklearn.neural_network import MLPClassifier
+shortcut = MLPClassifier(hidden_layer_sizes=(32,), max_iter=500, random_state=0).fit(X_train, y_train)
+print(f"test accuracy: our NumPy network {accuracy(adam_params, X_test, y_test):.3f} | scikit-learn MLP {shortcut.score(X_test, y_test):.3f}")
+
+#%% md
+---
+# 13. Quick reference
+
+## Every idea in one table
+
+| Idea | Formula | Picture it as |
+|---|---|---|
+| Neuron | $a = g(\mathbf{w}\cdot\mathbf{x} + b)$ | weighted vote, then a squash |
+| Layer | $A^{[l]} = g(A^{[l-1]}W^{[l]} + b^{[l]})$ | many neurons, one matrix multiply |
+| ReLU | $\max(0, z)$ | a one-way valve |
+| Softmax | $e^{z_k}/\sum_j e^{z_j}$ | sharing 100% between classes |
+| Cross-entropy | $-\ln p_{\text{true}}$ | a fine for doubting the right answer |
+| Backprop at the output | $dZ = (P - Y)/m$ | prediction minus truth |
+| Backprop through a layer | $dZ^{[l-1]} = (dZ^{[l]}W^{[l]\mathsf T})\odot g'(Z^{[l-1]})$ | pass the blame back, switch it off where the slope was 0 |
+| Momentum | $v \leftarrow \beta v + (1-\beta)g$ | a ball gathering speed |
+| Adam | $w \leftarrow w - \alpha\,\hat{v}/(\sqrt{\hat{s}} + \epsilon)$ | momentum, with a step size per weight |
+| He initialisation | $\text{Var}(w) = 2/n_{\text{in}}$ | keeps signals the same size through ReLU layers |
+| Inverted dropout | $a \leftarrow a \odot \text{mask}/p_{\text{keep}}$ | random absences during practice |
+| Residual connection | $y = x + F(x)$ | a shortcut for the gradient |
+
+## The named mistakes
+
+| Mistake | One-line cure |
+|---|---|
+| The Linear Sandwich | put a non-linear activation between layers |
+| The Shape Surprise | write expected shapes beside each line; print the real ones |
+| The Exploding Exponent | subtract the largest score before `exp`; give losses the raw scores |
+| Trusting Untested Gradients | run a gradient check once |
+| The Unshuffled Deck | shuffle every epoch |
+| The Symmetry Trap | random weights, never all zeros |
+| Dropout at Exam Time | switch to evaluation mode before predicting |
+
+## Final mastery check
+
+**1. Conceptual.** Training error 1%, dev error 11%, human-level error 0.5%. A colleague proposes doubling the network's size. Good idea?
+
+<details><summary>Answer</summary>
+
+No. The gap from human level to training (0.5 points) is small, so bias is not the problem. The gap from training to dev (10 points) is variance. A bigger network makes that worse. Get more data, add augmentation, or regularise (weight decay, dropout, early stopping).
+</details>
+
+**2. Coding.** Add dropout with keep probability 0.8 to the hidden layer of `forward`, with a `training` flag so it is off at test time.
+
+<details><summary>Answer</summary>
+
+```python
+def forward_dropout(params, X, training, keep=0.8, r=np.random.default_rng(0)):
+    W1, b1, W2, b2 = params
+    A1 = relu(X @ W1 + b1)
+    if training:
+        mask = r.random(A1.shape) < keep
+        A1 = A1 * mask / keep                # inverted dropout: rescale so the expected total is unchanged
+    return softmax(A1 @ W2 + b2)
+```
+
+The backward pass must apply the same mask and the same division to `dZ1`.
+</details>
+
+**Where next:** `05-computer-vision` gives the network eyes; `06-natural-language-processing` gives it language.

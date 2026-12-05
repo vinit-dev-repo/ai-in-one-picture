@@ -1,0 +1,383 @@
+#%% md
+---
+# 6. Derivatives: finding the best price
+
+> **Farid:** "What price earns the most?"
+
+**The story.** A glass costs Farid ₹10 to make. At price $p$ he sells about $100 - 2p$ glasses a day: the higher the price, the fewer the buyers. At ₹20 he sells 60 glasses and earns (20 − 10) × 60 = ₹600. **Should he raise the price or lower it?**
+
+**In plain words.** The **derivative** of profit with respect to price answers exactly that: "if I nudge the price up a tiny bit, how fast does profit change?" Positive means raising the price helps. Negative means it hurts. **Zero means you are standing at the top of the hill** (or the bottom of a valley).
+
+**By hand.** Profit is $P(p) = (p - 10)(100 - 2p) = -2p^2 + 120p - 1000$.
+
+- At ₹20: profit 600. At ₹21: (11)(58) = 638. One more rupee earned about ₹38 more, so the slope is roughly +38 to +40. Raise the price.
+- The exact slope is $P'(p) = -4p + 120$. At ₹20 that is **+40**.
+- The slope is zero when $-4p + 120 = 0$, at **₹30**. Profit there: (20)(40) = **₹800**.
+
+**The formula.** The derivative is the slope over a vanishingly small step:
+
+$$f'(x) = \lim_{h \to 0}\frac{f(x+h) - f(x)}{h}$$
+
+**Rules you will actually use**
+
+| Function | Derivative | In words |
+|---|---|---|
+| $c$ (a constant) | $0$ | a flat line has no slope |
+| $x^n$ | $n\,x^{n-1}$ | bring the power down, reduce it by one |
+| $e^x$ | $e^x$ | its own slope |
+| $\ln x$ | $1/x$ | |
+| $f + g$ | $f' + g'$ | slopes add |
+| $f \cdot g$ | $f'g + fg'$ | product rule |
+| $f(g(x))$ | $f'(g(x))\cdot g'(x)$ | **chain rule**: multiply the slopes along the chain |
+| sigmoid $\sigma(x)$ | $\sigma(x)(1-\sigma(x))$ | the reason sigmoid is easy to train |
+
+**The chain rule, by hand.** $h(x) = (3x + 1)^2$ is "triple and add one", then "square". Slopes along the chain: the square contributes $2(3x+1)$, the inner step contributes 3. Multiply: $h'(x) = 6(3x+1)$. At $x = 1$ that is **24**. Backpropagation in neural networks is this rule applied layer by layer.
+
+#%% fig tangent
+#%% md
+> **Named mistake: Zero Slope Means Best.** A zero derivative marks a flat spot, which can be a peak, a valley, or a pause on the way up. Check the **second derivative**: negative means a peak (here $P'' = -4$, so ₹30 is a maximum), positive means a valley.
+
+#%% plan Find the price with the highest profit
+1. Write the profit function.
+2. Estimate the slope at ₹20 by nudging the price a tiny amount and seeing how profit changes.
+3. Compare with the exact derivative, $-4p + 120$.
+4. Solve "slope = 0" to get the best price, and compute the profit there.
+5. Check the chain-rule example the same nudging way.
+
+#%% code
+def profit(p):
+    return (p - 10) * (100 - 2 * p)
+
+def slope(f, x, h=1e-6):
+    return (f(x + h) - f(x - h)) / (2 * h)       # nudge up and down, divide by the gap
+
+print("profit at 20 and 21:", profit(20), profit(21))
+print("slope at 20: numeric", round(slope(profit, 20), 3), "| exact", -4 * 20 + 120)
+best = 120 / 4                                    # where -4p + 120 = 0
+print("best price:", best, "| profit there:", profit(best), "| slope there:", round(slope(profit, best), 6))
+
+h = lambda x: (3 * x + 1) ** 2
+print("chain rule at x=1: numeric", round(slope(h, 1), 3), "| by hand", 6 * (3 * 1 + 1))
+
+#%% md
+---
+# 7. Many knobs: gradients and gradient descent
+
+> **Farid:** "Two knobs to tune, not one."
+
+**In plain words.** With two things to adjust, sugar and ice say, there is one slope per knob. A **partial derivative** is the slope for one knob while the others are held still. Collect them into a vector and you have the **gradient**: an arrow that points in the direction of steepest increase. To *reduce* something, such as waste or error, step the opposite way. Repeating that step is **gradient descent**.
+
+**By hand.** Let waste be $f(x, y) = x^2 + 3y^2$.
+
+- Slope for $x$ alone: $2x$. Slope for $y$ alone: $6y$. Gradient: $[2x,\ 6y]$.
+- At the point (3, 1) the gradient is $[6, 6]$.
+- One step with learning rate $\alpha = 0.1$: $x \leftarrow 3 - 0.1{\times}6 = 2.4$ and $y \leftarrow 1 - 0.1{\times}6 = 0.4$. Waste fell from 12 to $2.4^2 + 3(0.4)^2 = 6.24$.
+
+**The formulas.**
+
+$$\nabla f = \left[\frac{\partial f}{\partial x},\ \frac{\partial f}{\partial y}\right] \qquad\qquad \mathbf{x} \leftarrow \mathbf{x} - \alpha\,\nabla f(\mathbf{x})$$
+
+**Why this method, and the alternatives**
+
+| Method | Idea | Use it when |
+|---|---|---|
+| **Solve $\nabla f = 0$ directly** | algebra gives the answer in one go | small, simple problems such as linear regression |
+| **Gradient descent** | many small downhill steps | almost everything in ML; scales to millions of knobs |
+| **Newton's method** | uses the *curvature* as well as the slope to choose the step | few knobs and a smooth function; very fast, expensive per step |
+
+**Newton's method, by hand.** To find where $P'(p) = 0$ from section 6, step by slope divided by curvature: $p \leftarrow p - P'(p)/P''(p) = 20 - 40/(-4) = 30$. One step lands exactly on the best price, because the profit curve is a perfect parabola.
+
+> **Named mistake: The Giant Step.** A learning rate that is too large makes each step jump across the valley and land higher up the far side. If the value you are minimising grows, shrink $\alpha$.
+
+#%% plan Walk downhill on a two-knob function
+1. Write the waste function and its gradient.
+2. Take one step from (3, 1) and compare with the hand result.
+3. Take 40 steps, recording the path.
+4. Do one Newton step on the profit problem.
+5. Draw the path on a contour map.
+
+#%% code
+f = lambda v: v[0] ** 2 + 3 * v[1] ** 2
+grad = lambda v: np.array([2 * v[0], 6 * v[1]])
+
+v, alpha = np.array([3.0, 1.0]), 0.1
+first = v - alpha * grad(v)
+print("gradient at (3, 1):", grad(v), "| after one step:", first, "| waste:", f(v), "->", round(f(first), 2))
+assert np.allclose(first, [2.4, 0.4])
+
+path = [v]
+for _ in range(40):
+    path.append(path[-1] - alpha * grad(path[-1]))
+path = np.array(path)
+print("after 40 steps:", path[-1].round(4))
+
+p = 20.0
+p = p - (-4 * p + 120) / (-4)                      # Newton: slope divided by curvature
+print("Newton step on the profit problem:", p)
+
+gx, gy = np.meshgrid(np.linspace(-3.5, 3.5, 120), np.linspace(-2, 2, 120))
+fig, ax = plt.subplots()
+ax.contour(gx, gy, gx ** 2 + 3 * gy ** 2, levels=12, colors=MUTED, linewidths=0.6)
+ax.plot(path[:, 0], path[:, 1], color=ORANGE, marker="o", markersize=3)
+ax.set(title="Each step goes straight downhill from where it stands", xlabel="knob x", ylabel="knob y")
+plt.show()
+
+#%% md
+<details><summary><b>Check yourself:</b> the gradient at your current point is [0, −8]. Which knob should change, and in which direction, to reduce the function?</summary>
+
+Only the second knob matters here (the first has slope 0). Gradient descent subtracts the gradient, so the second knob moves by $-\alpha \times (-8) = +8\alpha$: increase it.
+</details>
+
+---
+# 8. Probability: reasoning about what might happen
+
+> **Farid:** "Will it be busy if it rains?"
+
+**In plain words.** A **probability** is a number from 0 (never) to 1 (always) saying how often something happens in the long run. The useful questions are usually *conditional*: how likely is A **given that** B has happened?
+
+**By hand.** Out of 100 typical days:
+
+- 30 are rainy, 70 are dry.
+- On rainy days the stall is busy 20% of the time: 6 busy rainy days.
+- On dry days it is busy 70% of the time: 49 busy dry days.
+
+So 55 days in 100 are busy. Now the reverse question: **the stall was busy; was it raining?** Of the 55 busy days, 6 were rainy: 6 / 55 = **0.11**.
+
+**The formulas.**
+
+| Rule | Formula | Here |
+|---|---|---|
+| Complement | $P(\text{not } A) = 1 - P(A)$ | $P(\text{dry}) = 0.7$ |
+| Conditional | $P(A \mid B) = \dfrac{P(A \text{ and } B)}{P(B)}$ | busy given rain: 0.2 |
+| Multiplication | $P(A \text{ and } B) = P(A \mid B)\,P(B)$ | busy and rainy: 0.06 |
+| Total probability | $P(A) = \sum_i P(A \mid B_i)\,P(B_i)$ | busy: 0.06 + 0.49 = 0.55 |
+| **Bayes' rule** | $P(B \mid A) = \dfrac{P(A \mid B)\,P(B)}{P(A)}$ | rain given busy: 0.06 / 0.55 |
+| Independence | $P(A \text{ and } B) = P(A)\,P(B)$ | true only if B tells you nothing about A |
+
+In Bayes' rule, $P(B)$ is the **prior** (what you believed before), $P(A \mid B)$ the **likelihood** (how well the evidence fits), and $P(B \mid A)$ the **posterior** (what you believe after).
+
+**A second example that surprises people.** 1% of ₹500 notes handed to Farid are fake. His checking pen flags 95% of fakes, and wrongly flags 2% of real notes. The pen flags a note. **How likely is it to be fake?** Most people say 95%.
+
+Out of 10,000 notes: 100 are fake, and 95 of those are flagged. 9,900 are real, and 198 of those are flagged. Flagged notes: 293. Fake among them: 95 / 293 = **32%**.
+
+#%% fig bayes
+#%% md
+> **Named mistake: The Flipped Condition.** $P(\text{flagged} \mid \text{fake}) = 0.95$ is not $P(\text{fake} \mid \text{flagged})$. When the thing you are testing for is rare, most alarms are false alarms, however accurate the test sounds. Always bring in the prior.
+
+#%% plan Turn the two stories into arithmetic
+1. Write down the prior and the two conditional probabilities for the rain story.
+2. Total probability: add up the two ways a day can be busy.
+3. Bayes: divide the "busy and rainy" share by the "busy" total.
+4. Do the same for the fake-note story.
+5. Check the fake-note answer by simulating a million notes.
+
+#%% code
+p_rain, p_busy_rain, p_busy_dry = 0.3, 0.2, 0.7
+p_busy = p_busy_rain * p_rain + p_busy_dry * (1 - p_rain)            # total probability
+p_rain_busy = p_busy_rain * p_rain / p_busy                           # Bayes
+print(f"P(busy) = {p_busy:.2f} | P(rain | busy) = {p_rain_busy:.3f}  (by hand: 6/55 = 0.109)")
+
+p_fake, p_flag_fake, p_flag_real = 0.01, 0.95, 0.02
+p_flag = p_flag_fake * p_fake + p_flag_real * (1 - p_fake)
+print(f"P(fake | flagged) = {p_flag_fake * p_fake / p_flag:.3f}  (by hand: 95/293 = 0.324)")
+
+fake = rng.random(1_000_000) < p_fake                                 # simulate a million notes
+flagged = np.where(fake, rng.random(1_000_000) < p_flag_fake, rng.random(1_000_000) < p_flag_real)
+print("simulated         :", round(fake[flagged].mean(), 3))
+
+#%% md
+---
+# 9. Random variables, expectation and distributions
+
+> **Farid:** "What should I expect to earn?"
+
+**In plain words.** A **random variable** is a number whose value depends on chance, such as tomorrow's profit. Its **distribution** lists the possible values and how likely each is. Two summaries matter most:
+
+- **Expectation** (mean): the long-run average. Weight each value by its probability and add.
+- **Variance**: how far values typically fall from that average, squared. Its square root, the **standard deviation**, is in the original units.
+
+**By hand.** Profit is ₹800 on a dry day (probability 0.7) and ₹200 on a rainy day (0.3).
+
+- Expectation: 800 × 0.7 + 200 × 0.3 = 560 + 60 = **₹620**.
+- Variance: (800 − 620)² × 0.7 + (200 − 620)² × 0.3 = 22,680 + 52,920 = **75,600**.
+- Standard deviation: √75,600 ≈ **₹275**.
+
+Farid never earns exactly ₹620 on any day. It is what his days average out to.
+
+**The formulas.**
+
+$$E[X] = \sum_x x\,P(X = x) \qquad \mathrm{Var}(X) = E\left[(X - E[X])^2\right] \qquad \sigma = \sqrt{\mathrm{Var}(X)}$$
+
+$$\mathrm{Cov}(X, Y) = E\left[(X - E[X])(Y - E[Y])\right] \qquad \rho = \frac{\mathrm{Cov}(X, Y)}{\sigma_X\,\sigma_Y}$$
+
+Covariance says whether two variables move together. Dividing by both standard deviations gives **correlation** $\rho$, which always lies between −1 and 1.
+
+**Distributions worth knowing**
+
+| Distribution | Describes | Parameters | Stall example |
+|---|---|---|---|
+| **Bernoulli** | one yes/no trial | $p$ | does this passer-by buy? |
+| **Binomial** | number of yeses in $n$ trials | $n, p$ | buyers among 3 passers-by |
+| **Poisson** | count of events in a fixed time | rate $\lambda$ | customers in the next hour |
+| **Uniform** | every value equally likely | low, high | a random minute of the hour |
+| **Normal (Gaussian)** | sums of many small effects; the bell curve | $\mu, \sigma$ | total daily sales |
+| **Exponential** | waiting time until the next event | rate $\lambda$ | minutes until the next customer |
+
+**Binomial, by hand.** Three people pass, each buys with probability 0.5. Exactly two buy in 3 of the 8 equally likely outcomes (BBN, BNB, NBB): **3/8 = 0.375**.
+
+$$P(X = k) = \binom{n}{k}p^k(1-p)^{n-k}$$
+
+**The normal distribution** has one fact worth memorising: about **68%** of values fall within 1 standard deviation of the mean, **95%** within 2, and **99.7%** within 3.
+
+#%% fig bell
+#%% md
+> **Named mistake: Correlation Is Causation.** Ice-cream sales and sunburn rise together because both follow the sun, not because one causes the other. Correlation measures only straight-line association, and it can be zero for two variables that are strongly related in a curved way.
+
+#%% plan Compute the summaries, then check them by simulation
+1. Expectation: weight each profit by its probability and add.
+2. Variance: weight each squared distance from the expectation and add.
+3. Simulate 100,000 days and compare the average and spread with the hand results.
+4. Compute the binomial probability from the formula and with SciPy.
+5. Check the 68–95–99.7 rule on a million normal values.
+6. Measure the correlation between temperature and sales from section 5.
+
+#%% code
+values, probs = np.array([800.0, 200.0]), np.array([0.7, 0.3])
+mean = (values * probs).sum()
+var = ((values - mean) ** 2 * probs).sum()
+print(f"by hand: E = {mean:.0f}, Var = {var:.0f}, sd = {np.sqrt(var):.0f}")
+
+days = rng.choice(values, size=100_000, p=probs)
+print(f"simulated: mean {days.mean():.0f}, sd {days.std():.0f}")
+
+from math import comb
+print("P(2 of 3 buy): formula", comb(3, 2) * 0.5 ** 2 * 0.5 ** 1, "| scipy", stats.binom.pmf(2, n=3, p=0.5))
+
+z = rng.normal(size=1_000_000)
+print("within 1, 2, 3 sd:", [round(float((np.abs(z) < k).mean()), 3) for k in (1, 2, 3)])
+print("correlation of temperature and sales:", round(float(np.corrcoef(temperature, sold)[0, 1]), 3))
+
+#%% md
+---
+# 10. Statistics: learning from a sample
+
+> **Farid:** "Did the new recipe really sell more?"
+
+**In plain words.** Probability goes from a known world to likely data. **Statistics** goes the other way: from the data you saw to conclusions about the world you cannot see in full. You only ever have a **sample**, and a different sample would have given a slightly different answer. Statistics measures how much to trust it.
+
+| Idea | Plain meaning |
+|---|---|
+| **Population vs sample** | every day that could ever happen vs the days you recorded |
+| **Law of large numbers** | the sample average settles towards the true average as the sample grows |
+| **Central limit theorem** | averages of many samples form a bell curve, whatever the shape of the original data |
+| **Standard error** | how much a sample average wobbles: $s/\sqrt{n}$. Four times the data halves it |
+| **Maximum likelihood** | choose the parameter value that makes the observed data most probable |
+| **Confidence interval** | a range that would contain the true value in 95% of repeated studies |
+| **p-value** | if there were truly no difference, how often would chance alone produce one at least this large? |
+
+**Maximum likelihood, by hand.** 7 of 10 passers-by bought. Which buying probability $p$ makes "7 of 10" most likely? The answer is the obvious one, $\hat{p} = 7/10 = 0.7$. The same principle, applied to more complicated models, is how logistic regression and neural networks are trained.
+
+**Confidence interval, by hand.** 36 days, average sales 100 glasses, sample standard deviation 12. Standard error: 12 / √36 = 2. A 95% interval is roughly the mean ± 2 standard errors: **96 to 104**.
+
+**A hypothesis test in four moves**
+
+1. State the boring explanation, the **null hypothesis**: the two recipes sell the same.
+2. Measure the difference you observed.
+3. Compute the **p-value**: how often would a difference this large appear by luck if the null were true?
+4. If the p-value is below a threshold chosen in advance (often 0.05), call the difference **statistically significant**.
+
+> **Named mistake: The p-Value Promise.** A p-value of 0.03 does **not** mean a 97% chance the new recipe is better. It means: if the recipes were equal, a gap this size would show up about 3 times in 100. It also says nothing about whether the gap is big enough to matter; report the size of the difference and its interval too.
+
+#%% plan Estimate, bracket and test
+1. Maximum likelihood: try many values of $p$ and find the one that makes "7 of 10" most probable.
+2. Central limit theorem: draw many small samples from very lopsided data and collect their averages.
+3. Plot the lopsided data beside the bell-shaped averages.
+4. Confidence interval: mean ± 1.96 standard errors for the 36-day example.
+5. Hypothesis test: compare 30 days of the old recipe with 30 days of the new one.
+
+#%% code
+grid = np.linspace(0.01, 0.99, 99)
+likelihood = stats.binom.pmf(7, n=10, p=grid)                 # how probable is "7 of 10" for each p?
+print("maximum-likelihood estimate of p:", round(float(grid[likelihood.argmax()]), 2))
+
+waits = rng.exponential(5, 100_000)                           # minutes between customers: very lopsided
+averages = rng.exponential(5, (5_000, 40)).mean(axis=1)       # 5,000 samples of 40, averaged
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(9.6, 3.2))
+ax1.hist(waits, bins=60, color=BLUE); ax1.set(title="Waiting times: lopsided", xlabel="minutes", xlim=(0, 30))
+ax2.hist(averages, bins=60, color=AQUA); ax2.set(title="Averages of 40 waits: a bell", xlabel="average minutes")
+plt.tight_layout(); plt.show()
+print("spread of the averages:", round(float(averages.std()), 3), "| predicted s/sqrt(n):", round(5 / np.sqrt(40), 3))
+
+n, xbar, s = 36, 100, 12
+half = 1.96 * s / np.sqrt(n)
+print(f"95% confidence interval: {xbar - half:.1f} to {xbar + half:.1f}  (by hand: 96 to 104)")
+
+old = rng.normal(100, 12, 30)                                 # glasses per day, old recipe
+new = rng.normal(108, 12, 30)                                 # new recipe: truly better by 8
+t, p_value = stats.ttest_ind(new, old)
+print(f"observed difference {new.mean() - old.mean():.1f} glasses | p-value {p_value:.4f}")
+
+#%% md
+---
+# 11. Quick reference
+
+## Every idea in one table
+
+| Idea | Formula | Picture it as | Used in ML for |
+|---|---|---|---|
+| Linear system | $A\mathbf{x} = \mathbf{b}$ | bills that pin down prices | linear regression |
+| Dot product | $\sum a_i b_i$ | quantities matched with prices | every prediction and every layer |
+| Norm | $\sqrt{\sum v_i^2}$ | length of an arrow | distance, regularisation |
+| Cosine similarity | $\dfrac{\mathbf{a}\cdot\mathbf{b}}{\lVert\mathbf{a}\rVert\lVert\mathbf{b}\rVert}$ | same mix? | search, embeddings, RAG |
+| Matrix multiply | $(m,n)(n,p) \to (m,p)$ | all bills at once | batches of data through a layer |
+| Determinant | $ad - bc$ | area scale factor | spotting redundant features |
+| Eigenvector | $A\mathbf{v} = \lambda\mathbf{v}$ | a direction that keeps its line | PCA |
+| Derivative | $f'(x)$ | slope under your feet | which way to adjust a weight |
+| Chain rule | $f'(g(x))\,g'(x)$ | multiply slopes along the chain | backpropagation |
+| Gradient | $\nabla f$ | arrow pointing uphill | training by gradient descent |
+| Bayes' rule | $\dfrac{P(A\mid B)P(B)}{P(A)}$ | update a belief with evidence | Naive Bayes, reasoning under uncertainty |
+| Expectation | $\sum x\,P(x)$ | long-run average | loss functions |
+| Variance | $E[(X-\mu)^2]$ | typical squared distance from average | bias and variance, feature scaling |
+| Normal distribution | $\mu, \sigma$ | the bell curve | noise models, initialising weights |
+| Maximum likelihood | $\arg\max_\theta P(\text{data}\mid\theta)$ | the setting that best explains the data | log loss, cross-entropy |
+| Standard error | $s/\sqrt{n}$ | wobble of an average | A/B tests, error bars |
+
+## The named mistakes
+
+| Mistake | One-line cure |
+|---|---|
+| The Echo Bill | check for duplicated information: determinant 0, rank too low |
+| The Swapped Entries | same meaning, same order, in every vector |
+| Star for At | `@` is matrix multiply; `*` is entry by entry |
+| Inverting to Solve | use `solve` or `lstsq`, not `inv` |
+| Zero Slope Means Best | check the second derivative |
+| The Giant Step | if the value grows, shrink the learning rate |
+| The Flipped Condition | $P(A\mid B) \ne P(B\mid A)$; bring in the prior |
+| Correlation Is Causation | look for the hidden common cause |
+| The p-Value Promise | a p-value is about chance under "no difference", not the chance you are right |
+
+## Final mastery check
+
+**1. Conceptual.** A disease affects 1 person in 1,000. A test detects 99% of cases and gives a false alarm for 1% of healthy people. You test positive. Roughly how likely is it that you have the disease?
+
+<details><summary>Answer</summary>
+
+About 9%. Of 100,000 people, 100 are ill and 99 test positive. Of 99,900 healthy people, 999 test positive. So 99 of 1,098 positives are real: 0.09. This is the Flipped Condition with a rare prior.
+</details>
+
+**2. Coding.** Use gradient descent to minimise $f(w) = (w - 4)^2 + 1$ starting from $w = 0$ with learning rate 0.1. How many steps until $w$ is within 0.01 of the answer?
+
+<details><summary>Answer</summary>
+
+```python
+w, steps = 0.0, 0
+while abs(w - 4) > 0.01:
+    w -= 0.1 * 2 * (w - 4)      # derivative of (w - 4)^2 + 1 is 2(w - 4)
+    steps += 1
+print(steps, round(w, 4))       # 27 steps
+```
+
+Each step keeps 80% of the remaining gap, so the gap shrinks as $4 \times 0.8^k$, which first drops below 0.01 at $k = 27$.
+</details>
+
+**Where next:** `03-machine-learning` puts all of this to work.

@@ -1,0 +1,358 @@
+#%% md
+# Python in One Picture
+## The language of AI, learned by running a tiny library
+
+**The story.** Your aunt Kamala runs **Pustak Corner**, a small lending library, out of a paper ledger. You offer to move it to Python. Each thing she asks for needs one new piece of the language, built the same way every time:
+
+1. **In plain words** — the idea with no jargon.
+2. **By hand** — trace what the computer will do, on paper.
+3. **The plan** — the steps in everyday language.
+4. **In code** — short, runnable, commented.
+5. **Named mistake** — the trap almost everyone falls into once.
+
+### Kamala's requests (the map of this sheet)
+
+| # | Kamala asks | Piece of Python you need |
+|---|---|---|
+| 1 | "Write down one book." | Names, values and types |
+| 2 | "Print a neat label for it." | Strings and f-strings |
+| 3 | "Now keep all my books." | Lists, tuples, dictionaries, sets |
+| 4 | "Is this book overdue? Fine every late one." | `if`, `for`, `while`, comprehensions |
+| 5 | "I do that sum every day. Do not make me repeat it." | Functions |
+| 6 | "A member typed 'ten' for the days." | Errors and exceptions |
+| 7 | "Remember everything when the computer restarts." | Files, JSON, `pathlib` |
+| 8 | "Books and members each have their own rules." | Classes and dataclasses |
+| 9 | "I have ten thousand books now." | Iterators, generators, built-in tools |
+| 10 | "Log every loan without rewriting every function." | Decorators and context managers |
+| 11 | "Someone else will maintain this." | Type hints, modules, environments |
+| 12 | "Give me totals by month." | First taste of NumPy and pandas |
+
+#%% md
+---
+# 1. Names, values and types
+
+> **Kamala:** "Write down one book."
+
+**In plain words.** A **value** is a piece of data: a number, some text, true or false. A **name** (variable) is a sticky label you put on a value so you can find it again. The `=` sign means "stick this label on that value". It does not mean "equals".
+
+| Type | Holds | Example | In the library |
+|---|---|---|---|
+| `int` | whole number | `3` | copies on the shelf |
+| `float` | number with a decimal point | `2.5` | fine per day, in rupees |
+| `str` | text | `"Malgudi Days"` | a title |
+| `bool` | `True` or `False` | `True` | is it on loan? |
+| `None` | "nothing here yet" | `None` | no borrower |
+
+**By hand.** `copies = 3`, then `copies = copies - 1`. Read the right side first: 3 − 1 is 2. Then move the label `copies` onto 2. The old 3 is thrown away.
+
+#%% fig labels
+#%% md
+> **Named mistake: The Shared Label.** `b = a` does not copy a list. It sticks a second label on the *same* list, so changing it through `b` changes what `a` sees too. To get a separate list, write `b = a.copy()`.
+
+#%% plan Describe one book, then lend a copy
+1. Put labels on five values: title, copies, fine per day, on loan or not, borrower.
+2. Ask Python what type each value is.
+3. Lend one copy: work out `copies - 1`, then move the label.
+4. Show the Shared Label trap with two labels on one list, then fix it with a copy.
+
+#%% code
+title = "Malgudi Days"        # str: text goes in quotes
+copies = 3                    # int: a whole number
+fine_per_day = 2.5            # float: has a decimal point
+on_loan = False               # bool: True or False, capital first letter
+borrower = None               # None: nothing here yet
+
+for value in (title, copies, fine_per_day, on_loan, borrower):
+    print(f"{value!r:16} is a {type(value).__name__}")
+
+copies = copies - 1           # right side first (3 - 1), then the label moves to 2
+copies -= 1                   # the same thing, written shorter
+print("copies left:", copies)
+
+# The Shared Label trap
+shelf_a = ["Malgudi Days", "Godan"]
+shelf_b = shelf_a             # second label on the SAME list
+shelf_b.append("Train to Pakistan")
+print("shelf_a also changed:", shelf_a)
+shelf_c = shelf_a.copy()      # a real, separate copy
+shelf_c.append("Gitanjali")
+print("shelf_a untouched   :", shelf_a)
+
+#%% md
+**Numbers in one table**
+
+| You write | You get | Meaning |
+|---|---|---|
+| `7 / 2` | `3.5` | division, always a float |
+| `7 // 2` | `3` | whole-number division: how many full pairs |
+| `7 % 2` | `1` | remainder: what is left over |
+| `2 ** 10` | `1024` | power |
+| `int("42")`, `float("2.5")`, `str(42)` | `42`, `2.5`, `"42"` | converting between types |
+| `0.1 + 0.2 == 0.3` | `False` | floats are stored approximately; compare with `math.isclose` |
+
+<details><summary><b>Check yourself:</b> after <code>x = 5; y = x; x = 9</code>, what is <code>y</code>?</summary>
+
+5. `y = x` stuck the label `y` on the value 5. Moving the label `x` to 9 afterwards does not move `y`. (Numbers cannot be changed in place, so the Shared Label trap only bites with lists, dictionaries and other changeable containers.)
+</details>
+
+---
+# 2. Strings: working with text
+
+> **Kamala:** "Print a neat label for it."
+
+**In plain words.** A string is a row of characters. Each character has a position number, its **index**, starting from 0. You can pick one character, or cut out a **slice**.
+
+**By hand.** For `title = "Godan"`:
+
+| Character | G | o | d | a | n |
+|---|---|---|---|---|---|
+| Index from the left | 0 | 1 | 2 | 3 | 4 |
+| Index from the right | -5 | -4 | -3 | -2 | -1 |
+
+- `title[0]` is `G`, `title[-1]` is `n`.
+- `title[1:4]` starts at 1 and stops **before** 4: `oda`.
+
+An **f-string** is a string with holes. Put `f` before the quotes and write names inside `{}`; Python fills them in.
+
+> **Named mistake: The Off-by-One Slice.** `text[a:b]` includes position `a` and stops *before* `b`. The length of the slice is `b - a`. Forgetting this loses or gains one character.
+
+#%% plan Make a shelf label
+1. Pick single characters and slices out of a title.
+2. Clean up messy input: strip spaces, fix the capital letters.
+3. Split a line of text into pieces, and join pieces back into one line.
+4. Build the label with an f-string, including a price shown to two decimals.
+
+#%% code
+title = "Godan"
+print(title[0], title[-1], title[1:4], len(title))        # G n oda 5
+
+messy = "   the GUIDE  "
+clean = messy.strip().title()                             # strip spaces, then Capitalise Each Word
+print(repr(clean))
+
+line = "R. K. Narayan,Malgudi Days,1943"
+author, book, year = line.split(",")                      # cut at every comma, unpack into three names
+print(author, "|", book, "|", year)
+print(" / ".join(["Fiction", "Indian", "Classic"]))       # glue a list into one string
+
+fine = 12.5
+print(f"{book!r} by {author} ({year}) - fine due: Rs {fine:.2f}")   # :.2f = two decimal places
+print("Days" in book, book.lower().startswith("mal"), book.replace("Days", "Nights"))
+
+#%% md
+| Need | Write |
+|---|---|
+| Length | `len(s)` |
+| Upper, lower, title case | `s.upper()`, `s.lower()`, `s.title()` |
+| Trim spaces | `s.strip()` |
+| Find, replace | `s.find("x")`, `s.replace("a", "b")` |
+| Split, join | `s.split(",")`, `", ".join(items)` |
+| Contains | `"x" in s` |
+| Format a number | `f"{x:.2f}"`, `f"{n:,}"`, `f"{p:.0%}"` |
+
+Strings cannot be changed in place. Every method above returns a **new** string.
+
+---
+# 3. Containers: keeping many things
+
+> **Kamala:** "Now keep all my books."
+
+**In plain words.** A container holds many values under one name. Python has four everyday ones, and choosing the right one is half of writing good Python.
+
+#%% fig containers
+#%% md
+| Container | Written as | Ordered | Changeable | Duplicates | Reach for it when |
+|---|---|---|---|---|---|
+| **list** | `[a, b, c]` | yes | yes | yes | a sequence you will add to, sort or loop over |
+| **tuple** | `(a, b, c)` | yes | no | yes | a fixed record, such as (title, year) |
+| **dict** | `{key: value}` | by insertion | yes | keys unique | looking things up by name |
+| **set** | `{a, b, c}` | no | yes | no | "is it in here?" and removing duplicates |
+
+**By hand.** `books = ["Godan", "Guide", "Gora"]`.
+
+- `books[1]` is `"Guide"` (counting starts at 0).
+- `books.append("Kanthapura")` makes it four long.
+- `stock = {"Godan": 2, "Guide": 0}`; `stock["Godan"]` is 2. Asking for a missing key is an error, so use `stock.get("Gora", 0)`, which answers 0 instead.
+
+> **Named mistake: The Missing Key.** `stock["Gora"]` crashes with `KeyError` if "Gora" was never added. Use `.get(key, default)` when a key might be absent, or check with `in` first.
+
+#%% plan Build the shelf, the stock book and the member list
+1. Make a list of titles. Add one, remove one, sort them, slice the first two.
+2. Make a dictionary from title to number of copies. Read, update, and safely ask for a missing title.
+3. Loop over the dictionary's keys and values together.
+4. Use a set to find which members borrowed in both months.
+5. Unpack a tuple into separate names in one line.
+
+#%% code
+books = ["Godan", "Guide", "Gora"]
+books.append("Kanthapura")                 # add at the end
+books.remove("Gora")                       # remove by value
+books.sort()                               # sort in place
+print(books, "| first two:", books[:2], "| how many:", len(books))
+
+stock = {"Godan": 2, "Guide": 0}           # title -> copies
+stock["Kanthapura"] = 1                    # add or overwrite
+stock["Godan"] += 1                        # update
+print(stock["Godan"], stock.get("Gora", 0))   # .get never crashes on a missing key
+
+for title, copies in stock.items():        # keys and values together
+    print(f"  {title:11} {copies} {'(none left)' if copies == 0 else ''}")
+
+january = {"Asha", "Ravi", "Meena"}
+february = {"Ravi", "Meena", "Imran"}
+print("both months:", january & february, "| either:", january | february, "| only January:", january - february)
+
+record = ("Guide", 1958)                   # a tuple: fixed, cannot be changed
+title, year = record                       # unpacking
+print(title, year)
+
+#%% md
+<details><summary><b>Check yourself:</b> you need to count how many times each title was borrowed. Which container?</summary>
+
+A dictionary from title to count: `counts[title] = counts.get(title, 0) + 1`. The standard library has this ready-made as `collections.Counter`.
+</details>
+
+---
+# 4. Decisions and repetition
+
+> **Kamala:** "Is this book overdue? Fine every late one."
+
+**In plain words.**
+
+- `if` asks a yes/no question and runs a block only when the answer is yes.
+- `for` repeats a block once for each item in a container.
+- `while` repeats a block for as long as a condition stays true.
+
+Python marks a block by **indentation**: the lines pushed in by four spaces belong to the line above that ends in a colon.
+
+**By hand.** Loan period is 14 days, fine is ₹2 per late day. Days kept: 10, 16, 21.
+
+| Days kept | Late? | Late days | Fine |
+|---|---|---|---|
+| 10 | no | 0 | ₹0 |
+| 16 | yes | 2 | ₹4 |
+| 21 | yes | 7 | ₹14 |
+
+Total fines: ₹18.
+
+#%% fig loop
+#%% md
+> **Named mistake: The Loop That Never Ends.** A `while` loop stops only when its condition becomes false. If nothing inside the loop changes the thing being tested, it runs forever. Make sure every pass moves towards the exit.
+
+#%% plan Work out the fines
+1. Go through the days-kept list one loan at a time.
+2. For each: if it is over 14 days, the late days are the extra ones; otherwise zero.
+3. Multiply late days by the fine rate and add it to a running total.
+4. Do the same job in one line with a comprehension, and check the totals match.
+5. Use `while` for a job with no fixed length: keep halving a fine until it is under ₹1.
+
+#%% code
+LOAN_DAYS, FINE_PER_DAY = 14, 2
+days_kept = [10, 16, 21]
+
+total = 0
+for days in days_kept:                              # one loan at a time
+    if days > LOAN_DAYS:
+        late = days - LOAN_DAYS
+    else:
+        late = 0
+    fine = late * FINE_PER_DAY
+    total += fine
+    print(f"kept {days:2} days -> late {late} -> fine Rs {fine}")
+print("total:", total, " (by hand: 18)")
+
+# The same thing as a comprehension: [what to keep  for each item  if condition]
+fines = [(d - LOAN_DAYS) * FINE_PER_DAY for d in days_kept if d > LOAN_DAYS]
+assert sum(fines) == total
+print("fines:", fines)
+
+# enumerate gives a counter; zip walks two lists side by side
+for number, (member, days) in enumerate(zip(["Asha", "Ravi", "Meena"], days_kept), start=1):
+    print(number, member, "LATE" if days > LOAN_DAYS else "ok")
+
+amount, halvings = 14.0, 0
+while amount >= 1:                                  # the condition is re-checked before every pass
+    amount /= 2                                     # this line moves us towards the exit
+    halvings += 1
+print("halvings needed:", halvings)
+
+#%% md
+| Tool | Use |
+|---|---|
+| `if / elif / else` | choose one of several branches |
+| `and`, `or`, `not` | combine conditions |
+| `for x in items` | visit every item |
+| `range(n)` | the numbers 0 to n − 1 |
+| `enumerate(items)` | items with their position |
+| `zip(a, b)` | pairs from two lists |
+| `break` / `continue` | leave the loop / skip to the next item |
+| `[f(x) for x in items if test(x)]` | build a list in one line |
+| `{k: v for ...}`, `{x for ...}` | the same for dictionaries and sets |
+| `match value: case ...:` | choose by the *shape* of a value (Python 3.10+) |
+
+<details><summary><b>Check yourself:</b> what does <code>[n * n for n in range(5) if n % 2 == 0]</code> produce?</summary>
+
+`[0, 4, 16]`. `range(5)` gives 0, 1, 2, 3, 4. The `if` keeps the even ones (0, 2, 4). Each is squared.
+</details>
+
+---
+# 5. Functions: name a job, reuse it
+
+> **Kamala:** "I do that sum every day. Do not make me repeat it."
+
+**In plain words.** A function is a recipe with a name. You hand it ingredients (**arguments**), it follows its steps, and it hands back a result with `return`. Write the recipe once; use it everywhere.
+
+**By hand.** `fine(days_kept=21)` with a 14-day period and ₹2 per day: 21 − 14 = 7 late days, 7 × 2 = ₹14. `fine(10)`: not late, ₹0.
+
+#%% fig function
+#%% md
+| Idea | Example | Meaning |
+|---|---|---|
+| Positional argument | `fine(21)` | matched by position |
+| Keyword argument | `fine(days_kept=21)` | matched by name; order does not matter |
+| Default value | `def fine(days, rate=2)` | used when the caller leaves it out |
+| Any number of arguments | `def total(*amounts)` | arrive as a tuple |
+| Any named extras | `def card(**details)` | arrive as a dictionary |
+| Small one-off function | `lambda b: b["year"]` | a function with no name, often a sort key |
+
+Names created inside a function live only inside it. This is its **scope**.
+
+> **Named mistake: The Sticky Default.** `def add(book, shelf=[])` creates the list **once**, when the function is defined. Every call that omits `shelf` shares that one list, so books pile up between calls. Use `shelf=None` and create the list inside.
+
+#%% plan Turn the fine rule into a function
+1. Write the recipe: inputs are days kept, loan period and rate; output is the fine.
+2. Give the period and rate default values so everyday calls stay short.
+3. Call it three ways: by position, by name, and overriding a default.
+4. Write one function that accepts any number of fines and adds them.
+5. Sort books by year using a small `lambda` as the sort key.
+6. Show the Sticky Default trap and its fix.
+
+#%% code
+def fine(days_kept, loan_days=14, rate=2):
+    """Fine in rupees for one loan."""                 # a docstring: shown by help(fine)
+    late = max(0, days_kept - loan_days)                # never negative
+    return late * rate
+
+print(fine(21), fine(days_kept=10), fine(21, rate=5))   # 14 0 35
+
+def total(*amounts):                                     # any number of positional arguments
+    return sum(amounts)
+print("total:", total(fine(10), fine(16), fine(21)))
+
+catalogue = [{"title": "Guide", "year": 1958}, {"title": "Godan", "year": 1936}, {"title": "Gora", "year": 1910}]
+oldest_first = sorted(catalogue, key=lambda b: b["year"])     # the key says what to sort by
+print([b["title"] for b in oldest_first])
+
+def add_wrong(book, shelf=[]):                           # the Sticky Default
+    shelf.append(book); return shelf
+def add_right(book, shelf=None):
+    shelf = [] if shelf is None else shelf               # a fresh list on every call
+    shelf.append(book); return shelf
+print(add_wrong("A"), add_wrong("B"), "<- the second call still has A")
+print(add_right("A"), add_right("B"))
+
+#%% md
+<details><summary><b>Check yourself:</b> a function has no <code>return</code> line. What does calling it give back?</summary>
+
+`None`. A function that only prints shows text on screen but hands nothing back, so `x = show(...)` leaves `x` as `None`. Return the value if the caller needs to use it.
+</details>

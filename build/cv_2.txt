@@ -1,0 +1,342 @@
+#%% md
+---
+# 5. Small data: augmentation and transfer learning
+
+> **Hari:** "I only have 200 photos."
+
+**In plain words.**
+
+- **Data augmentation** makes new training examples from the ones you have by changing them in ways that do not change the answer: a mirrored rose is still a rose.
+- **Transfer learning** starts from a network already trained on millions of photos. Its early layers already know edges, textures and shapes. You replace the last layer with one for your own classes and train only that, or fine-tune the rest gently.
+
+| Augmentation | Safe for flowers? | Not safe when |
+|---|---|---|
+| Horizontal flip | yes | reading text or digits: a mirrored 2 is not a 2 |
+| Small rotation, shift, zoom | yes | the task depends on exact position |
+| Brightness, contrast, colour jitter | mostly | colour is the thing being classified |
+| Random crop, random erasing | yes | the object is tiny |
+| Mixup, CutMix (blend two images and their labels) | yes | — |
+
+**Transfer learning, step by step**
+
+| Your data | What to train |
+|---|---|
+| Very little (hundreds) | freeze the whole pretrained network; train only a new final layer |
+| Some (thousands) | also unfreeze the last few blocks, with a small learning rate |
+| A lot (hundreds of thousands) | fine-tune everything, starting from the pretrained weights |
+
+> **Named mistake: The Wrong Recipe.** A pretrained network expects images prepared exactly as during its training: the same size, the same scaling, the same mean and standard deviation per channel. Feed it differently prepared images and accuracy collapses without any error message. Use the preprocessing function shipped with the model.
+
+#%% plan Make eight new training images from one
+1. Take one price-tag digit.
+2. Shift it by one pixel in four directions.
+3. Rotate it a few degrees each way.
+4. Change its brightness, and add a little noise.
+5. Show them side by side: every one is still clearly the same digit.
+
+#%% code
+digit = digits.images[7] / 16.0
+augmented = {
+    "original": digit,
+    "shift left": np.roll(digit, -1, axis=1), "shift down": np.roll(digit, 1, axis=0),
+    "rotate +12": ndimage.rotate(digit, 12, reshape=False), "rotate -12": ndimage.rotate(digit, -12, reshape=False),
+    "darker": digit * 0.6, "noisy": np.clip(digit + rng.normal(0, 0.12, digit.shape), 0, 1),
+    "zoomed": ndimage.zoom(digit, 1.25)[1:9, 1:9],
+}
+show(list(augmented.values()), list(augmented.keys()), width=13)
+print("label for all of them:", digits.target[7])
+
+#%% md
+---
+# 6. Networks worth knowing
+
+> **Hari:** "Which famous networks should I know?"
+
+| Network | Year | The idea it introduced |
+|---|---|---|
+| **LeNet-5** | 1998 | the conv → pool → conv → pool → dense layout, for reading digits |
+| **AlexNet** | 2012 | much deeper, ReLU, dropout, trained on GPUs; started the deep-learning era in vision |
+| **VGG-16** | 2014 | only 3 × 3 filters, stacked deep and uniform |
+| **Inception (GoogLeNet)** | 2014 | several filter sizes side by side; 1 × 1 convolutions to shrink the channel count cheaply |
+| **ResNet** | 2015 | **residual connections**, making 50 to 150 layers trainable |
+| **MobileNet** | 2017 | depthwise-separable convolutions: accurate enough, small enough for phones |
+| **EfficientNet** | 2019 | scale depth, width and resolution together |
+| **Vision Transformer (ViT)** | 2020 | cut the image into patches and treat them like words |
+| **ConvNeXt** | 2022 | a CNN redesigned with transformer-era choices; shows CNNs remain competitive |
+
+**The residual block, in plain words.** A normal block must learn the whole transformation $y = F(x)$. A residual block learns only the *change*: $y = x + F(x)$. If the best thing to do is nothing, it can set $F$ to zero. And on the way back, the gradient has a direct path through the "+", so it does not fade across a hundred layers.
+
+**A 1 × 1 convolution** looks at one pixel at a time across all its channels. It mixes channels without touching the spatial layout, and is the standard way to reduce or expand the number of channels.
+
+#%% fig residual
+#%% md
+---
+# 7. Object detection
+
+> **Hari:** "Find every pot on the shelf."
+
+**In plain words.** Classification says *what* is in the picture. **Detection** also says *where*, by drawing a **bounding box** around each object, with a class and a confidence score.
+
+| Task | Output |
+|---|---|
+| Classification | one label for the image |
+| Classification with localisation | one label and one box |
+| **Object detection** | many boxes, each with a label and a score |
+| Landmark (keypoint) detection | coordinates of chosen points, such as the corners of a pot |
+
+**Is a predicted box any good?** Compare it with the true box using **intersection over union (IoU)**: the area the two boxes share, divided by the area they cover together.
+
+**By hand.** Box A runs from (0, 0) to (4, 4): area 16. Box B runs from (2, 2) to (6, 6): area 16. They overlap in a 2 × 2 square: area 4. Together they cover 16 + 16 − 4 = 28. **IoU = 4 / 28 = 0.14**. A detection usually counts as correct when IoU is at least 0.5.
+
+$$\text{IoU} = \frac{\text{area of overlap}}{\text{area of union}}$$
+
+**Too many boxes.** A detector proposes several overlapping boxes for the same pot. **Non-max suppression (NMS)** tidies up:
+
+1. Keep the box with the highest score.
+2. Delete every remaining box that overlaps it by more than a threshold (say IoU > 0.5).
+3. Repeat with what is left.
+
+**How detectors work**
+
+| Family | Idea | Examples |
+|---|---|---|
+| **Two-stage** | first propose regions that might hold an object, then classify each | Faster R-CNN |
+| **One-stage** | divide the image into a grid; every cell predicts boxes and classes in a single pass | YOLO family, SSD, RetinaNet |
+| **Transformer-based** | predict the set of boxes directly, with no NMS step | DETR and its successors |
+| **Open-vocabulary** | find objects named by a text prompt, with no fixed list of classes | Grounding DINO, OWL-ViT |
+
+**Anchor boxes** are preset box shapes (tall, wide, square) that a grid cell adjusts instead of predicting a box from nothing; newer detectors are often "anchor-free". Detection quality is reported as **mean average precision (mAP)**: average precision per class, averaged over classes and often over several IoU thresholds.
+
+#%% fig detect
+#%% md
+> **Named mistake: The Corner Mix-up.** Some tools store a box as (x1, y1, x2, y2) corners, others as (x, y, width, height), others as (centre x, centre y, width, height), and some in pixels while others in fractions of the image. Passing one format where another is expected gives boxes that are valid numbers and completely wrong. Check the format every time.
+
+#%% plan Measure overlap, then remove duplicate boxes
+1. IoU: find the overlapping rectangle's corners, its area (zero if the boxes do not touch), and divide by the union.
+2. Check the hand example.
+3. NMS: sort boxes by score, keep the best, drop the ones that overlap it too much, repeat.
+4. Run it on five boxes around two pots.
+
+#%% code
+def iou(a, b):
+    """Boxes are (x1, y1, x2, y2)."""
+    x1, y1 = max(a[0], b[0]), max(a[1], b[1])              # top-left of the overlap
+    x2, y2 = min(a[2], b[2]), min(a[3], b[3])              # bottom-right of the overlap
+    overlap = max(0, x2 - x1) * max(0, y2 - y1)            # zero when they do not touch
+    area = lambda r: (r[2] - r[0]) * (r[3] - r[1])
+    return overlap / (area(a) + area(b) - overlap)
+
+print("IoU:", round(iou((0, 0, 4, 4), (2, 2, 6, 6)), 3), " (by hand: 4/28 = 0.143)")
+
+def nms(boxes, scores, threshold=0.5):
+    order = list(np.argsort(scores)[::-1])                  # best score first
+    keep = []
+    while order:
+        best = order.pop(0)
+        keep.append(best)
+        order = [i for i in order if iou(boxes[best], boxes[i]) <= threshold]    # drop near-duplicates of the best
+    return keep
+
+boxes = [(10, 10, 50, 60), (12, 8, 52, 58), (9, 14, 48, 62),      # three boxes on pot 1
+         (80, 20, 120, 70), (83, 22, 121, 73)]                     # two boxes on pot 2
+scores = [0.90, 0.75, 0.60, 0.85, 0.80]
+kept = nms(boxes, scores)
+print("kept boxes:", [int(k) for k in kept], "-> one per pot, the highest-scoring")
+
+#%% md
+---
+# 8. Segmentation, and the framework code
+
+> **Hari:** "Colour in exactly which pixels are leaf."
+
+**In plain words.** **Segmentation** gives a label to every pixel.
+
+| Kind | Answers | Example |
+|---|---|---|
+| **Semantic** | which class is each pixel? | all leaf pixels green, all pot pixels brown |
+| **Instance** | which *object* is each pixel? | leaf 1, leaf 2, leaf 3 as separate masks |
+| **Panoptic** | both at once | every pixel has a class and, for countable things, an object id |
+
+The classic network is the **U-Net**: an encoder shrinks the image to understand *what* is there, a decoder grows it back to say *where*, and **skip connections** carry fine detail straight across. Growing back uses **transposed convolution** or simple upsampling followed by convolution. Masks are scored with IoU or the closely related **Dice score**.
+
+**A small CNN in PyTorch** (for reading; not run here):
+
+```python
+import torch
+from torch import nn
+
+model = nn.Sequential(
+    nn.Conv2d(3, 16, kernel_size=3, padding=1), nn.BatchNorm2d(16), nn.ReLU(), nn.MaxPool2d(2),   # 224 -> 112
+    nn.Conv2d(16, 32, kernel_size=3, padding=1), nn.BatchNorm2d(32), nn.ReLU(), nn.MaxPool2d(2),  # 112 -> 56
+    nn.AdaptiveAvgPool2d(1), nn.Flatten(),                                                        # one number per channel
+    nn.Linear(32, 5),                                                                             # 5 flower classes
+)
+```
+
+**Transfer learning in PyTorch** (for reading):
+
+```python
+from torchvision import models
+
+weights = models.ResNet50_Weights.DEFAULT
+model = models.resnet50(weights=weights)            # trained on ImageNet
+for p in model.parameters():
+    p.requires_grad = False                         # freeze everything
+model.fc = nn.Linear(model.fc.in_features, 5)       # new last layer: only this trains
+preprocess = weights.transforms()                   # the exact preparation the model expects
+```
+
+**The same in Keras** (for reading):
+
+```python
+import keras
+base = keras.applications.EfficientNetV2B0(include_top=False, weights="imagenet", pooling="avg")
+base.trainable = False
+model = keras.Sequential([keras.layers.RandomFlip("horizontal"), keras.layers.RandomRotation(0.1),   # augmentation
+                          base, keras.layers.Dense(5)])
+```
+
+---
+# 9. Same or different? Embeddings
+
+> **Hari:** "Is this the same plant as that one?"
+
+**In plain words.** Classification needs many examples of every class. For "is this the same plant I photographed last week?" you may have a single reference photo: **one-shot learning**. The trick is to train a network that turns any photo into a short vector, an **embedding**, so that photos of the same plant land close together and different plants land far apart. Then "same or different?" is simply "is the distance small?"
+
+A **Siamese network** is one network applied to two images, compared by the distance between its two outputs.
+
+**Triplet loss, by hand.** Take three photos: an **anchor**, a **positive** (same plant), a **negative** (different plant). We want the anchor closer to the positive than to the negative, by at least a margin.
+
+Distance anchor to positive: 0.5. Anchor to negative: 0.7. Margin: 0.3.
+
+Loss = max(0, 0.5 − 0.7 + 0.3) = **0.1**. The negative is further away, but not by the full margin, so there is still something to learn. If the negative were at 0.9, the loss would be max(0, −0.1) = 0.
+
+$$L = \max\left(0,\ d(A, P) - d(A, N) + \alpha\right)$$
+
+Train on **hard** triplets, where the negative is nearly as close as the positive; easy ones teach nothing. The same idea powers face verification, product search, and the image-text model CLIP in the next section.
+
+#%% plan Triplet loss, then find the nearest neighbour
+1. Write the triplet loss and check both hand examples.
+2. Use the conv features from section 4 as a simple embedding of each price-tag digit.
+3. For one test digit, find the training digit whose embedding is nearest.
+4. Check whether the nearest neighbour has the same label, over all test digits.
+
+#%% code
+def triplet_loss(d_pos, d_neg, margin=0.3):
+    return max(0.0, d_pos - d_neg + margin)
+
+print("loss:", round(triplet_loss(0.5, 0.7), 2), "| with the negative further away:", round(triplet_loss(0.5, 0.9), 2))
+
+train_emb, test_emb = conv_features(Xtr), conv_features(Xte)
+dists = np.linalg.norm(test_emb[:, None, :] - train_emb[None, :, :], axis=2)     # every test digit to every training digit
+nearest = dists.argmin(axis=1)
+print("test digit 0 is a", yte[0], "| its nearest training neighbour is a", ytr[nearest[0]])
+print("share whose nearest neighbour has the same label:", round(float((ytr[nearest] == yte).mean()), 3))
+
+#%% md
+---
+# 10. What is new
+
+> **Hari:** "What is new?"
+
+**Vision transformers (ViT).** Cut the image into a grid of patches, say 16 × 16 pixels each. Flatten each patch into a vector, add a note of where it came from, and feed the sequence to a transformer, exactly as if the patches were words. With enough data this matches or beats CNNs, and it is the image side of most current multimodal models.
+
+**By hand.** A 224 × 224 image in 16 × 16 patches gives 14 × 14 = **196 patches**. Each patch holds 16 × 16 × 3 = **768 numbers**.
+
+| Development | What it does | Why it matters |
+|---|---|---|
+| **Self-supervised pretraining** (DINO, masked autoencoders) | learn from unlabelled images by hiding parts and predicting them | strong general features with no labels |
+| **CLIP** | trains an image encoder and a text encoder so matching image-caption pairs land close together | classify with a text description and no training examples ("zero-shot"); the bridge between vision and language |
+| **Segment Anything (SAM)** | segments any object from a click, a box or a text hint | a ready-made, general segmentation tool |
+| **Diffusion models** | generate images by learning to remove noise step by step, guided by text | today's image and video generators |
+| **Vision-language models** | a language model that also takes images as input | ask questions about a photo in plain words |
+| **3D from photos** (NeRF, Gaussian splatting) | rebuild a 3D scene from a set of photos | mapping, visual effects, robotics |
+
+For many everyday tasks the first thing to try now is a pretrained model used as is: CLIP for classification by description, SAM for masks, a vision-language model for questions. Train your own network when you need speed, small size, or accuracy on images unlike anything on the internet.
+
+#%% fig patches
+#%% plan Cut the photo into patches the way a vision transformer does
+1. Crop the photo to a size that divides evenly by 16.
+2. Reshape it into a grid of 16-by-16 patches.
+3. Flatten each patch into one long vector.
+4. Count the patches and the numbers per patch, and check them against the hand calculation for a 224-by-224 image.
+
+#%% code
+def patchify(image, size=16):
+    H, W, C = image.shape
+    H, W = H - H % size, W - W % size                              # crop to a multiple of the patch size
+    grid = image[:H, :W].reshape(H // size, size, W // size, size, C).swapaxes(1, 2)
+    return grid.reshape(-1, size * size * C)                        # one row per patch
+
+square = photo[:224, :224]
+patches = patchify(square)
+print("patches:", patches.shape, " (by hand: 196 patches of 768 numbers)")
+assert patches.shape == (196, 768)
+show([square] + [patches[i].reshape(16, 16, 3) for i in (0, 97, 195)], ["224 x 224 crop", "patch 0", "patch 97", "patch 195"], width=7)
+
+#%% md
+---
+# 11. Quick reference
+
+## Every idea in one table
+
+| Idea | Formula | Picture it as |
+|---|---|---|
+| Image | shape $(H, W, C)$ | a grid of brightness numbers, three layers deep |
+| Convolution | $\sum I[i+a, j+b]\,K[a, b]$ | a small stencil slid over the image |
+| Output size | $\lfloor (n + 2p - f)/s \rfloor + 1$ | how many places the stencil can stop |
+| Conv weights | $(f \cdot f \cdot c_{\text{in}} + 1)\,c_{\text{out}}$ | one stencil per output channel |
+| Max pooling | largest value per block | "was it found anywhere here?" |
+| Residual block | $y = x + F(x)$ | learn the change, keep a shortcut |
+| IoU | overlap / union | how well two boxes agree |
+| Triplet loss | $\max(0, d(A,P) - d(A,N) + \alpha)$ | pull same together, push different apart |
+| ViT patches | $(H/16)(W/16)$ patches | an image as a sentence of patches |
+
+## Which approach first?
+
+| Your situation | Start with |
+|---|---|
+| Classify images, a few hundred labelled | pretrained network, frozen, new last layer |
+| Classify with no labelled examples | CLIP with text descriptions of the classes |
+| Find and count objects | a pretrained YOLO-style detector, fine-tuned |
+| Pixel-accurate outlines | Segment Anything, or a U-Net if you have masks |
+| "Same or different?" with one reference | embeddings and nearest neighbour |
+| Run on a phone | MobileNet or EfficientNet-Lite class models |
+| Questions about a photo | a vision-language model |
+
+## The named mistakes
+
+| Mistake | One-line cure |
+|---|---|
+| Row Before Column | `image[y, x]`; check channels-first or channels-last |
+| Convolution That Is Not | CNN layers do cross-correlation; use `correlate2d` to match by hand |
+| The Shrinking Image | use "same" padding to keep the size |
+| Counting the Wrong Weights | conv weights do not depend on image size |
+| The Wrong Recipe | use the pretrained model's own preprocessing |
+| The Corner Mix-up | confirm the box format and units |
+
+## Final mastery check
+
+**1. Conceptual.** A 64 × 64 image passes through a 5 × 5 convolution with no padding and stride 1, then a 2 × 2 max pool with stride 2. What is the height and width of the result?
+
+<details><summary>Answer</summary>
+
+Convolution: (64 − 5) / 1 + 1 = 60. Pooling: (60 − 2) / 2 + 1 = 30. The result is 30 × 30.
+</details>
+
+**2. Coding.** Write `dice(a, b)` for two boolean masks: twice the overlap divided by the total number of true pixels in both.
+
+<details><summary>Answer</summary>
+
+```python
+def dice(a, b):
+    overlap = np.logical_and(a, b).sum()
+    return 2 * overlap / (a.sum() + b.sum())
+
+a = np.zeros((4, 4), bool); a[:2] = True       # top two rows
+b = np.zeros((4, 4), bool); b[1:3] = True      # middle two rows
+print(dice(a, b))                              # 2 * 4 / (8 + 8) = 0.5
+```
+</details>
+
+**Where next:** `06-natural-language-processing` applies the same ideas to text, and builds the transformer that section 10 borrowed.

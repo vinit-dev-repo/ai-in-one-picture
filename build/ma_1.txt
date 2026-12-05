@@ -1,0 +1,323 @@
+#%% md
+# Maths for Data Science in One Picture
+## Linear algebra, calculus, probability and statistics, learned at a juice stall
+
+**The story.** Farid runs **Ras Bar**, a juice stall. He is good with fruit and uneasy with numbers, so you become his numbers person. Every question he asks turns out to need one piece of the maths behind machine learning.
+
+Each idea is built the same way: **in plain words**, **by hand** with tiny numbers, **the formula**, **the plan**, then **code** that checks the hand result.
+
+### Farid's questions (the map of this sheet)
+
+| # | Farid asks | Maths you need | Part |
+|---|---|---|---|
+| 1 | "Two bills, two fruits. What does each fruit cost?" | Systems of linear equations | Linear algebra |
+| 2 | "How do I write an order as numbers?" | Vectors, norms, dot product | Linear algebra |
+| 3 | "Price every order at once." | Matrices and matrix multiplication | Linear algebra |
+| 4 | "What does a matrix *do*?" | Linear transformations, determinant, rank, inverse | Linear algebra |
+| 5 | "Which direction matters most?" | Eigenvectors and PCA | Linear algebra |
+| 6 | "What price earns the most?" | Derivatives and optimisation | Calculus |
+| 7 | "Two knobs to tune, not one." | Partial derivatives, gradient, gradient descent | Calculus |
+| 8 | "Will it be busy if it rains?" | Probability, conditional probability, Bayes | Probability |
+| 9 | "What should I expect to earn?" | Random variables, expectation, variance, distributions | Probability |
+| 10 | "Did the new recipe really sell more?" | Sampling, estimation, hypothesis tests | Statistics |
+
+#%% code
+# Setup: run this cell first.
+import warnings
+import numpy as np
+import matplotlib.pyplot as plt
+from scipy import stats
+
+warnings.filterwarnings("ignore")
+rng = np.random.default_rng(42)
+np.set_printoptions(precision=3, suppress=True)
+
+BLUE, ORANGE, AQUA, YELLOW = "#338ced", "#e76624", "#00a888", "#d28e05"
+GROUND, INK, MUTED, RULE = "#262626", "#ffffff", "#9e9e9e", "#434343"
+plt.rcParams.update({
+    "figure.figsize": (6.4, 3.8), "figure.dpi": 110,
+    "figure.facecolor": GROUND, "axes.facecolor": GROUND, "savefig.facecolor": GROUND,
+    "text.color": INK, "legend.labelcolor": "#efefef",
+    "axes.spines.top": False, "axes.spines.right": False,
+    "axes.edgecolor": MUTED, "axes.labelcolor": MUTED, "axes.titlecolor": INK,
+    "axes.titlesize": 11, "axes.titleweight": "bold", "axes.titlelocation": "left",
+    "xtick.color": MUTED, "ytick.color": MUTED,
+    "axes.grid": True, "axes.axisbelow": True, "grid.color": RULE, "grid.linewidth": 0.6,
+    "lines.linewidth": 1.8, "legend.frameon": False,
+})
+print("numpy", np.__version__)
+
+#%% md
+---
+# 1. Systems of linear equations
+
+> **Farid:** "Two bills, two fruits. What does each fruit cost?"
+
+**The story.** Farid lost his supplier's price list, but he has two old bills:
+
+- 2 crates of mango and 1 crate of lime cost ₹50.
+- 1 crate of mango and 1 crate of lime cost ₹30.
+
+**What does one crate of each cost?** Work it out before reading on.
+
+**By hand.** The first bill has exactly one more mango crate than the second and costs ₹20 more. So a mango crate is **₹20**. Put that into the second bill: 20 + lime = 30, so a lime crate is **₹10**.
+
+**The formula.** Each bill is a **linear equation**; together they are a **system**:
+
+$$\begin{aligned} 2m + 1l &= 50 \\ 1m + 1l &= 30 \end{aligned} \qquad\Longleftrightarrow\qquad \underbrace{\begin{bmatrix} 2 & 1 \\ 1 & 1 \end{bmatrix}}_{A} \underbrace{\begin{bmatrix} m \\ l \end{bmatrix}}_{\mathbf{x}} = \underbrace{\begin{bmatrix} 50 \\ 30 \end{bmatrix}}_{\mathbf{b}}$$
+
+$A$ holds the quantities, $\mathbf{x}$ the unknown prices, $\mathbf{b}$ the totals. The subtraction trick you just did, repeated tidily, is called **elimination**.
+
+**Not every pair of bills is useful**
+
+| Second bill | What it tells you | Solutions | The system is called |
+|---|---|---|---|
+| 1 mango + 1 lime = ₹30 | something new | exactly one | **non-singular** |
+| 4 mango + 2 lime = ₹100 | the first bill doubled: nothing new | infinitely many | **singular** (redundant) |
+| 4 mango + 2 lime = ₹90 | contradicts the first bill | none | **singular** (contradictory) |
+
+#%% fig lines
+#%% md
+> **Named mistake: The Echo Bill.** Two equations do not always pin down two unknowns. If one is a multiple of the other, you have only one real piece of information. In data terms: a duplicated or perfectly correlated column adds nothing, and many algorithms break on it.
+
+#%% plan Recover the prices from the bills
+1. Write the quantities as a grid `A` and the totals as a list `b`.
+2. Do the elimination by hand in code: subtract bill 2 from bill 1 to get mango, then back-substitute for lime.
+3. Ask NumPy to solve the same system and check that it agrees.
+4. Try the Echo Bill and watch NumPy refuse.
+
+#%% code
+A = np.array([[2.0, 1.0],      # bill 1: 2 mango, 1 lime
+              [1.0, 1.0]])     # bill 2: 1 mango, 1 lime
+b = np.array([50.0, 30.0])
+
+# Long way: elimination
+mango = (b[0] - b[1]) / (A[0, 0] - A[1, 0])        # bill 1 minus bill 2 leaves one mango crate
+lime = b[1] - mango                                # back-substitute into bill 2
+print("by hand:", mango, lime)
+
+# Shortcut
+prices = np.linalg.solve(A, b)
+print("numpy  :", prices)
+assert np.allclose(prices, [20, 10])
+
+echo = np.array([[2.0, 1.0], [4.0, 2.0]])          # second bill is the first one doubled
+try:
+    np.linalg.solve(echo, np.array([50.0, 100.0]))
+except np.linalg.LinAlgError as problem:
+    print("echo bill:", problem)
+
+#%% md
+---
+# 2. Vectors: an order as a list of numbers
+
+> **Farid:** "How do I write an order as numbers?"
+
+**In plain words.** A **vector** is an ordered list of numbers. An order of 3 mango juices and 4 lime juices is the vector $[3, 4]$. The order of the entries is a promise: first is always mango, second is always lime. You can also picture a vector as an arrow from the origin to the point (3, 4).
+
+**By hand.**
+
+| Operation | Calculation | Meaning at the stall |
+|---|---|---|
+| Add | $[3,4] + [1,2] = [4,6]$ | two orders combined |
+| Scale | $2 \times [3,4] = [6,8]$ | the same order, doubled |
+| Length (norm) | $\sqrt{3^2 + 4^2} = 5$ | size of the order as one number |
+| Dot product | $[3,4]\cdot[20,10] = 3{\times}20 + 4{\times}10 = 100$ | the bill: quantities matched with prices |
+
+**The formulas.**
+
+$$\lVert \mathbf{v} \rVert = \sqrt{\sum_i v_i^2} \qquad \mathbf{a}\cdot\mathbf{b} = \sum_i a_i b_i = \lVert\mathbf{a}\rVert\,\lVert\mathbf{b}\rVert\cos\theta \qquad \cos\theta = \frac{\mathbf{a}\cdot\mathbf{b}}{\lVert\mathbf{a}\rVert\,\lVert\mathbf{b}\rVert}$$
+
+The dot product multiplies matching entries and adds. Dividing by both lengths leaves only the angle between the arrows: **cosine similarity**, which is 1 when two orders have the same mix, 0 when they share nothing.
+
+**Why this formula, and the alternatives**
+
+| Measure | Formula | Answers | Use it when |
+|---|---|---|---|
+| **L2 norm** (Euclidean) | $\sqrt{\sum v_i^2}$ | straight-line length | the default idea of distance |
+| **L1 norm** (Manhattan) | $\sum \lvert v_i\rvert$ | total of the parts | you want robustness to one large entry |
+| **Cosine similarity** | above | same mix, ignoring size? | comparing orders, documents, embeddings |
+
+#%% fig vectors
+#%% md
+> **Named mistake: The Swapped Entries.** If one vector lists (mango, lime) and another lists (lime, mango), every operation still runs and every answer is wrong. Vectors only line up when their entries mean the same things in the same order.
+
+#%% plan Measure and compare orders
+1. Write the order and the price list as arrays in the same fruit order.
+2. Long way: multiply matching entries and add them. Short way: the dot product.
+3. Compute the length of the order from the formula, then with `np.linalg.norm`.
+4. Compare the mix of three orders with cosine similarity.
+
+#%% code
+order = np.array([3.0, 4.0])          # (mango, lime) juices
+price = np.array([20.0, 10.0])        # (mango, lime) rupees
+
+bill = sum(q * p for q, p in zip(order, price))             # long way
+assert bill == order @ price == 100                          # '@' is the dot product
+print("bill:", bill, "| length:", np.sqrt((order ** 2).sum()), "=", np.linalg.norm(order))
+print("L1 norm:", np.abs(order).sum())
+
+def cosine(a, b):
+    return a @ b / (np.linalg.norm(a) * np.linalg.norm(b))
+
+print("same mix, doubled :", round(cosine(order, np.array([6.0, 8.0])), 3))
+print("similar mix       :", round(cosine(order, np.array([4.0, 3.0])), 3), " (by hand: 24/25 = 0.96)")
+print("nothing in common :", round(cosine(np.array([5.0, 0.0]), np.array([0.0, 2.0])), 3))
+
+#%% md
+---
+# 3. Matrices: many orders at once
+
+> **Farid:** "Price every order at once."
+
+**In plain words.** A **matrix** is a grid of numbers. Stack one order per row and you have the day's order book. Multiplying the matrix by the price vector takes the dot product of every row with the prices, giving every bill in one step.
+
+**By hand.**
+
+$$\begin{bmatrix} 2 & 1 \\ 1 & 1 \\ 3 & 4 \end{bmatrix}\begin{bmatrix} 20 \\ 10 \end{bmatrix} = \begin{bmatrix} 2{\times}20 + 1{\times}10 \\ 1{\times}20 + 1{\times}10 \\ 3{\times}20 + 4{\times}10 \end{bmatrix} = \begin{bmatrix} 50 \\ 30 \\ 100 \end{bmatrix}$$
+
+**The shape rule.** A matrix with $m$ rows and $n$ columns has shape $(m, n)$. You can multiply $(m, n)$ by $(n, p)$, and the result is $(m, p)$. **The inner numbers must match; the outer numbers give the answer's shape.**
+
+| Operation | Symbol | In NumPy | Note |
+|---|---|---|---|
+| Matrix multiply | $AB$ | `A @ B` | rows of $A$ dotted with columns of $B$; order matters, $AB \ne BA$ |
+| Element-wise multiply | $A \odot B$ | `A * B` | same shapes, entry by entry |
+| Transpose | $A^{\mathsf T}$ | `A.T` | rows become columns |
+| Identity | $I$ | `np.eye(n)` | the "do nothing" matrix: $AI = A$ |
+
+> **Named mistake: Star for At.** In NumPy `A * B` multiplies entry by entry. Matrix multiplication is `A @ B`. Both often run without error when shapes happen to fit, and give different answers.
+
+#%% plan Price the whole order book
+1. Stack three orders as the rows of a matrix.
+2. Check the shapes: (3 orders, 2 fruits) times (2 fruits) should give 3 bills.
+3. Long way: loop over the rows and take each dot product.
+4. Short way: one `@`.
+5. Show that `*` and `@` give different answers on a square matrix.
+
+#%% code
+orders = np.array([[2, 1],
+                   [1, 1],
+                   [3, 4]], dtype=float)                 # shape (3, 2)
+print("shapes:", orders.shape, "@", price.shape, "->", (orders @ price).shape)
+
+bills_loop = np.array([row @ price for row in orders])   # long way: one row at a time
+bills = orders @ price                                    # short way
+assert np.allclose(bills_loop, bills) and np.allclose(bills, [50, 30, 100])
+print("bills:", bills)
+
+P, Q = np.array([[1, 2], [3, 4]]), np.array([[0, 1], [1, 0]])
+print("P * Q =\n", P * Q, "\nP @ Q =\n", P @ Q)
+print("is P @ Q the same as Q @ P?", np.array_equal(P @ Q, Q @ P), "-> order matters")
+
+#%% md
+---
+# 4. What a matrix does
+
+> **Farid:** "What does a matrix *do*?"
+
+**In plain words.** Multiplying by a matrix **moves every point of the plane** in a regular way: it can stretch, squash, rotate, shear or flip, and it always keeps straight lines straight and the origin fixed. This is a **linear transformation**. To see what a matrix does, watch what happens to the unit square.
+
+**By hand.** The columns of a matrix are where the two unit arrows land.
+
+- $A = \begin{bmatrix} 2 & 0 \\ 0 & 1 \end{bmatrix}$ sends (1, 0) to (2, 0) and leaves (0, 1) alone. The square becomes a 2-by-1 rectangle: area **2**.
+- $S = \begin{bmatrix} 1 & 2 \\ 2 & 4 \end{bmatrix}$ sends (1, 0) to (1, 2) and (0, 1) to (2, 4). Both land on the same line. The square is squashed flat: area **0**.
+
+**The formulas.** For a 2-by-2 matrix:
+
+$$\det\begin{bmatrix} a & b \\ c & d \end{bmatrix} = ad - bc \qquad\qquad \begin{bmatrix} a & b \\ c & d \end{bmatrix}^{-1} = \frac{1}{ad-bc}\begin{bmatrix} d & -b \\ -c & a \end{bmatrix}$$
+
+| Idea | Plain meaning | Example |
+|---|---|---|
+| **Determinant** | the factor by which areas (volumes) are scaled; negative means flipped | $\det A = 2$, $\det S = 1{\times}4 - 2{\times}2 = 0$ |
+| **Singular** | determinant 0: space is squashed into a lower dimension and cannot be un-squashed | $S$ |
+| **Rank** | the number of dimensions that survive | rank of $A$ is 2, of $S$ is 1 |
+| **Inverse** | the matrix that undoes the move; exists only when the determinant is not 0 | $A^{-1}A = I$ |
+
+Section 1 again: the bill matrix $\begin{bmatrix} 2 & 1 \\ 1 & 1 \end{bmatrix}$ has determinant $2 - 1 = 1$, so it has an inverse, $\begin{bmatrix} 1 & -1 \\ -1 & 2 \end{bmatrix}$, and $A^{-1}\mathbf{b} = [50 - 30,\ -50 + 60] = [20, 10]$. The Echo Bill matrix has determinant 0 and no inverse.
+
+#%% fig transform
+#%% md
+> **Named mistake: Inverting to Solve.** Computing $A^{-1}$ and then multiplying is slower and less accurate than solving directly. In code use `np.linalg.solve(A, b)`, or `np.linalg.lstsq` when the system has more equations than unknowns. Keep the inverse for the maths on paper.
+
+#%% plan See and undo a transformation
+1. Apply the stretch matrix and the squash matrix to the four corners of the unit square.
+2. Compute each determinant from $ad - bc$ and with NumPy.
+3. Ask for the rank of each.
+4. Invert the bill matrix by the 2-by-2 formula and use it to recover the prices.
+
+#%% code
+square = np.array([[0, 0], [1, 0], [1, 1], [0, 1]], dtype=float).T      # corners as columns
+stretch = np.array([[2.0, 0.0], [0.0, 1.0]])
+squash = np.array([[1.0, 2.0], [2.0, 4.0]])
+
+for name, M in [("stretch", stretch), ("squash", squash)]:
+    det_by_hand = M[0, 0] * M[1, 1] - M[0, 1] * M[1, 0]
+    assert np.isclose(det_by_hand, np.linalg.det(M))
+    print(f"{name}: corners go to {(M @ square).T.tolist()} | det {det_by_hand:g} | rank {np.linalg.matrix_rank(M)}")
+
+a, b_, c, d = A.ravel()                                                   # the bill matrix from section 1
+A_inv = np.array([[d, -b_], [-c, a]]) / (a * d - b_ * c)
+assert np.allclose(A_inv, np.linalg.inv(A))
+print("inverse:\n", A_inv, "\nprices:", A_inv @ b)
+
+#%% md
+---
+# 5. Eigenvectors and PCA
+
+> **Farid:** "Which direction matters most?"
+
+**In plain words.** Most arrows change direction when a matrix moves them. A few special arrows only get longer or shorter and stay on their own line. Those are the matrix's **eigenvectors**, and the stretch factor of each is its **eigenvalue**. They are the natural axes of the transformation.
+
+**By hand.** Take $A = \begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}$.
+
+- $A\,[1, 1] = [3, 3] = 3 \times [1, 1]$. Same direction, three times longer: eigenvalue **3**.
+- $A\,[1, -1] = [1, -1]$. Unchanged: eigenvalue **1**.
+- $A\,[1, 0] = [2, 1]$. Direction changed: not an eigenvector.
+
+**The formula.**
+
+$$A\mathbf{v} = \lambda\mathbf{v}$$
+
+$\mathbf{v}$ is an eigenvector, $\lambda$ its eigenvalue.
+
+**Why it matters: PCA.** Measure two things about each day, say temperature and juices sold. The **covariance matrix** records how each pair of columns varies together. Its eigenvector with the largest eigenvalue points along the direction in which the data spreads the most. Keeping only the top few directions compresses the data with the least loss. That is **principal component analysis**.
+
+| Step | What you do |
+|---|---|
+| 1 | Centre each column (subtract its mean) |
+| 2 | Compute the covariance matrix $C = \frac{1}{n-1}X^{\mathsf T}X$ |
+| 3 | Find its eigenvectors and eigenvalues |
+| 4 | Sort by eigenvalue, largest first; keep the top $k$ eigenvectors |
+| 5 | Project: multiply the centred data by those eigenvectors |
+
+#%% plan Find the natural axes, then the main direction of some data
+1. Multiply the matrix by three arrows and see which ones keep their direction.
+2. Ask NumPy for the eigenvalues and eigenvectors and compare.
+3. Make 200 days of data where sales rise with temperature.
+4. Centre it, compute the covariance matrix, and take its eigenvectors.
+5. Report what share of the total spread the top direction keeps.
+
+#%% code
+E = np.array([[2.0, 1.0], [1.0, 2.0]])
+for v in ([1, 1], [1, -1], [1, 0]):
+    print(f"E @ {v} = {(E @ np.array(v)).tolist()}")
+
+values, vectors = np.linalg.eigh(E)             # eigh: for symmetric matrices; columns are eigenvectors
+print("eigenvalues:", values, "| directions:\n", vectors.round(3))
+
+temperature = rng.normal(32, 4, 200)
+sold = 40 + 6 * (temperature - 32) + rng.normal(0, 8, 200)
+X = np.column_stack([temperature, sold])
+Xc = X - X.mean(axis=0)                          # step 1: centre
+C = Xc.T @ Xc / (len(X) - 1)                     # step 2: covariance
+assert np.allclose(C, np.cov(X.T))
+lam, V = np.linalg.eigh(C)                       # step 3
+lam, V = lam[::-1], V[:, ::-1]                   # step 4: largest first
+print("share of spread kept by the top direction:", round(lam[0] / lam.sum(), 3))
+print("one number per day instead of two:", (Xc @ V[:, 0])[:3].round(1))   # step 5
+
+#%% md
+<details><summary><b>Check yourself:</b> a 3-by-3 matrix has determinant 0. What does that tell you about its columns, and about solving <i>A</i><b>x</b> = <b>b</b>?</summary>
+
+At least one column can be built from the others, so the matrix squashes 3-D space into a plane or a line (rank below 3). $A\mathbf{x} = \mathbf{b}$ then has either no solution or infinitely many, never exactly one.
+</details>

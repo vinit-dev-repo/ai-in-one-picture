@@ -1,0 +1,314 @@
+#%% md
+# Generative AI in One Picture
+## Large language models, prompting, RAG and agents, built from small working parts
+
+**The story.** Seema runs customer support at **GharTech**, which sells home appliances. Her team answers the same questions all day from a thick policy manual. She asks you to build **Sahayak**, an assistant that can answer customers, look things up, and take simple actions. Each request needs one more idea from generative AI.
+
+Each idea is built the same way: **in plain words**, **by hand**, **the formula**, **the plan**, then **code**.
+
+**How the code works here.** Calling a real language model needs an account and a key, so this notebook uses small **stand-ins** written in plain Python: a toy "model" that picks sentences by word overlap, and word-count vectors in place of a real embedding model. They are labelled wherever they appear. Everything *around* them (chunking, retrieval, ranking, prompts, the tool loop, the agent loop, evaluation) is the real logic, and swapping in a real model is one function. Section 4 shows what that call looks like.
+
+### Seema's requests (the map of this sheet)
+
+| # | Seema asks | Idea you need |
+|---|---|---|
+| 1 | "What is this thing, really?" | The large language model: tokens and next-token prediction |
+| 2 | "Why does it answer differently each time?" | Sampling: temperature, top-k, top-p |
+| 3 | "Where did it learn all this, and what does it cost?" | Pretraining, context window, token pricing |
+| 4 | "It rambles. Make it answer properly." | Prompting |
+| 5 | "It made up a warranty policy!" | Hallucination, and grounding answers in sources |
+| 6 | "Find the right page of the manual." | Embeddings and vector search |
+| 7 | "Answer from our manual, and say where from." | Retrieval-augmented generation (RAG) |
+| 8 | "Retrieval misses things." | Hybrid search, reranking, and measuring retrieval |
+| 9 | "Let it check an order." | Tools (function calling) |
+| 10 | "Let it handle a whole case by itself." | Agents, memory, MCP, skills, context engineering |
+| 11 | "Should we train our own?" | Prompting or RAG or fine-tuning |
+| 12 | "Is it safe to put in front of customers?" | Evaluation, guardrails, prompt injection |
+
+#%% code
+# Setup: run this cell first.
+import json, math, re, warnings
+from collections import Counter
+import numpy as np
+import matplotlib.pyplot as plt
+
+warnings.filterwarnings("ignore")
+rng = np.random.default_rng(42)
+np.set_printoptions(precision=3, suppress=True)
+
+BLUE, ORANGE, AQUA, YELLOW = "#338ced", "#e76624", "#00a888", "#d28e05"
+GROUND, INK, MUTED, RULE = "#262626", "#ffffff", "#9e9e9e", "#434343"
+plt.rcParams.update({
+    "figure.figsize": (6.4, 3.6), "figure.dpi": 110,
+    "figure.facecolor": GROUND, "axes.facecolor": GROUND, "savefig.facecolor": GROUND,
+    "text.color": INK, "legend.labelcolor": "#efefef",
+    "axes.spines.top": False, "axes.spines.right": False,
+    "axes.edgecolor": MUTED, "axes.labelcolor": MUTED, "axes.titlecolor": INK,
+    "axes.titlesize": 11, "axes.titleweight": "bold", "axes.titlelocation": "left",
+    "xtick.color": MUTED, "ytick.color": MUTED,
+    "axes.grid": True, "axes.axisbelow": True, "grid.color": RULE, "grid.linewidth": 0.6,
+    "lines.linewidth": 1.8, "legend.frameon": False,
+})
+
+def softmax(x):
+    e = np.exp(x - np.max(x))
+    return e / e.sum()
+print("ready")
+
+#%% md
+---
+# 1. What a large language model is
+
+> **Seema:** "What is this thing, really?"
+
+**In plain words.** A **large language model (LLM)** does one thing: given some text, it predicts what piece of text comes next. It writes a whole answer by doing that again and again, each time adding its own last piece to the text and predicting the next.
+
+The pieces are **tokens**: common words are one token, rarer words are split into parts. As a rule of thumb for English, 1 token is about three-quarters of a word.
+
+Inside, it is the decoder-only transformer from `06-natural-language-processing`, made very large and trained on a very large amount of text. Nothing in it looks facts up. Everything it "knows" is stored in its weights as patterns of which text tends to follow which.
+
+**By hand.** The text so far is "The warranty period is two". The model gives a score to every token in its vocabulary. Suppose the top three are:
+
+| Next token | Score | After softmax |
+|---|---|---|
+| " years" | 2 | 0.67 |
+| " months" | 1 | 0.24 |
+| " weeks" | 0 | 0.09 |
+
+It picks one (usually a likely one), appends it, and repeats with "The warranty period is two years".
+
+**The formula.**
+
+$$P(\text{token}_k \mid \text{text so far}) = \frac{e^{z_k}}{\sum_j e^{z_j}}$$
+
+$z_k$ is the model's score (**logit**) for token $k$.
+
+| Word | Meaning |
+|---|---|
+| **Token** | the unit the model reads and writes |
+| **Context window** | the most tokens the model can consider at once: instructions, documents, conversation and its own answer together |
+| **Prompt** | everything you put in |
+| **Completion / response** | what it writes back |
+| **Parameters / weights** | the billions of numbers learned in training |
+| **Inference** | running the trained model to get an output |
+
+#%% fig nexttoken
+#%% md
+> **Named mistake: The Oracle Assumption.** An LLM is not a database and is not looking anything up. It produces text that is *likely*, which is usually also true for common knowledge and can be confidently wrong for anything rare, recent or specific to your company. Treat fluent text as a draft to be checked or grounded (section 5).
+
+#%% plan Predict, pick, append, repeat
+1. Turn the three scores into probabilities with softmax and check the table.
+2. Build a tiny next-token table by hand for a few phrases. This is a stand-in for the model.
+3. Start from a prompt. Look up the scores for what could come next.
+4. Pick the most likely token, add it to the text, and repeat until the end marker.
+
+#%% code
+print("probabilities:", softmax(np.array([2.0, 1.0, 0.0])).round(2))
+
+# A stand-in "model": for the last word so far, scores for what may come next.
+next_token_scores = {
+    "is":       {"two": 2.0, "one": 1.0, "void": 0.2},
+    "two":      {"years": 2.0, "months": 1.0, "weeks": 0.0},
+    "one":      {"year": 2.0, "month": 0.5},
+    "years":    {"<end>": 2.0, "from": 1.0},
+    "year":     {"<end>": 2.0}, "months": {"<end>": 2.0}, "weeks": {"<end>": 2.0}, "month": {"<end>": 2.0},
+    "void":     {"<end>": 2.0}, "from": {"purchase": 2.0}, "purchase": {"<end>": 2.0},
+}
+
+def generate_greedy(prompt):
+    words = prompt.split()
+    while True:
+        options = next_token_scores[words[-1]]
+        token = max(options, key=options.get)          # greedy: always the most likely
+        if token == "<end>":
+            return " ".join(words)
+        words.append(token)                            # the output becomes part of the input
+
+print(generate_greedy("The warranty period is"))
+
+#%% md
+---
+# 2. Why answers vary: sampling
+
+> **Seema:** "Why does it answer differently each time?"
+
+**In plain words.** The model does not have to take the single most likely token. It can **sample**: roll a weighted die where likelier tokens have more faces. A setting called **temperature** reshapes the die. Low temperature makes the favourite even more favoured, so answers are steady and predictable. High temperature flattens the odds, so answers are more varied and more likely to wander.
+
+**By hand.** Divide the scores by the temperature $T$ before the softmax. Scores 2, 1, 0:
+
+| Temperature | Scores ÷ T | Probabilities | Character |
+|---|---|---|---|
+| 0.5 | 4, 2, 0 | 0.87, 0.12, 0.02 | focused |
+| 1.0 | 2, 1, 0 | 0.67, 0.24, 0.09 | as trained |
+| 2.0 | 1, 0.5, 0 | 0.51, 0.31, 0.19 | adventurous |
+
+**The formula.**
+
+$$P_k = \frac{e^{z_k / T}}{\sum_j e^{z_j / T}}$$
+
+| Setting | What it does | Use |
+|---|---|---|
+| **Temperature** near 0 | nearly always the top token | facts, extraction, code, anything that must be repeatable |
+| **Temperature** around 0.7 to 1 | balanced | everyday writing and conversation |
+| **Top-k** | sample only from the $k$ most likely tokens | cuts off the absurd tail |
+| **Top-p (nucleus)** | sample from the smallest set of tokens whose probabilities add up to $p$ | adapts the cut-off to how sure the model is |
+| **Max tokens** | hard limit on the length of the answer | cost and safety |
+| **Stop sequences** | stop when this text appears | clean endings |
+
+> **Named mistake: Temperature Zero Means Correct.** A low temperature makes the output *repeatable*, not *true*. If the most likely continuation is wrong, the model will give you that wrong answer consistently.
+
+#%% plan See temperature reshape the odds
+1. Write softmax with a temperature.
+2. Check the three rows of the hand table.
+3. Sample 1,000 next tokens at each temperature and count what comes out.
+4. Apply a top-p cut-off of 0.9 and see which tokens survive.
+
+#%% code
+def with_temperature(scores, T):
+    return softmax(np.array(scores) / T)
+
+tokens, scores = ["years", "months", "weeks"], [2.0, 1.0, 0.0]
+for T in (0.5, 1.0, 2.0):
+    p = with_temperature(scores, T)
+    draws = Counter(map(str, rng.choice(tokens, size=1000, p=p)))
+    print(f"T={T}: probabilities {p.round(2)} | 1,000 draws -> {dict(sorted(draws.items(), key=lambda kv: -kv[1]))}")
+
+def top_p(tokens, probs, p=0.9):
+    order = np.argsort(probs)[::-1]                              # most likely first
+    keep = order[: int(np.searchsorted(np.cumsum(probs[order]), p)) + 1]   # smallest set reaching p
+    return [tokens[i] for i in keep]
+print("top-p 0.9 keeps:", top_p(tokens, with_temperature(scores, 1.0)))
+
+#%% md
+---
+# 3. Where it came from, and what it costs
+
+> **Seema:** "Where did it learn all this, and what does it cost?"
+
+**How an LLM is made**
+
+| Stage | What happens | Result |
+|---|---|---|
+| **1. Pretraining** | predict the next token over a huge body of text; no human labels needed | a model that knows language and a great deal about the world |
+| **2. Instruction tuning** | further training on examples of instructions and good responses | a model that follows requests instead of merely continuing text |
+| **3. Preference and safety tuning** | training on human or model judgements of which answers are better | more helpful, more careful behaviour |
+| **4. Your part** | prompting, retrieval, tools, sometimes fine-tuning | a model that does *your* job |
+
+**Kinds of model you will meet**
+
+| Kind | Meaning |
+|---|---|
+| **Hosted (API) models** | run by a provider; you send text and pay per token |
+| **Open-weight models** | you download the weights and run them on your own hardware |
+| **Small language models** | a few billion parameters or fewer; cheap, fast, can run on a laptop or phone |
+| **Reasoning ("thinking") models** | spend extra tokens working through a problem before answering; slower and stronger on hard tasks |
+| **Multimodal models** | accept images, audio or video as well as text, and some produce them |
+| **Embedding models** | turn text into a vector for search instead of writing text (section 6) |
+
+**Cost, by hand.** You pay per token, with output tokens priced higher than input tokens. Suppose a model costs 3 units per million input tokens and 15 units per million output tokens. One support answer uses 1,500 input tokens (instructions plus retrieved policy text plus the question) and 500 output tokens.
+
+- Input: 1,500 × 3 / 1,000,000 = 0.0045
+- Output: 500 × 15 / 1,000,000 = 0.0075
+- Total: **0.012 units per answer**. At 10,000 answers a day: **120 units a day**.
+
+The prices are illustrative; look up current ones. The shape of the sum does not change.
+
+| Lever | Effect |
+|---|---|
+| Shorter prompts, fewer retrieved chunks | less input cost and less noise |
+| A smaller model for easy cases, a larger one only when needed | often the biggest saving |
+| **Prompt caching** | a long, unchanging prefix (instructions, manual) is billed at a discount on repeat calls |
+| Batch processing | cheaper for work that can wait |
+| Limiting output length | output tokens cost the most and take the longest |
+
+#%% plan Estimate tokens and cost
+1. Estimate tokens from words with the three-quarters rule.
+2. Write the cost of one call from input tokens, output tokens and the two prices.
+3. Check the hand example.
+4. Multiply up to a day.
+
+#%% code
+def estimate_tokens(text):
+    return math.ceil(len(text.split()) / 0.75)           # about 1 token per three-quarters of a word
+
+def call_cost(tokens_in, tokens_out, price_in=3.0, price_out=15.0):
+    return (tokens_in * price_in + tokens_out * price_out) / 1_000_000
+
+print("tokens in a 30-word question:", estimate_tokens(" ".join(["word"] * 30)))
+one = call_cost(1500, 500)
+print(f"one answer: {one:.4f} units | 10,000 a day: {one * 10_000:.0f} units")
+assert math.isclose(one, 0.012)
+
+#%% md
+---
+# 4. Prompting: asking well
+
+> **Seema:** "It rambles. Make it answer properly."
+
+**In plain words.** The model only knows what is in its context window. A **prompt** is a brief for a capable new colleague who has never heard of GharTech: say who they are helping, what the task is, what material to use, and what the answer should look like.
+
+**The parts of a good prompt**
+
+| Part | Purpose | Example |
+|---|---|---|
+| **Role and task** | who the model is acting as, and the job | "You are a support assistant for GharTech. Answer the customer's question." |
+| **Context** | the material to work from, clearly fenced off | the relevant policy text, inside tags |
+| **Rules** | limits and what to do when unsure | "Use only the policy text. If the answer is not there, say you do not know." |
+| **Examples** (few-shot) | one to five samples of input and ideal output | a past question with a model answer |
+| **The input** | the actual question | the customer's message |
+| **Output format** | the shape you need back | "Reply in two sentences, then list the policy ids you used." |
+
+Messages usually come in three **roles**: `system` (standing instructions from the developer), `user` (the person), and `assistant` (the model's replies).
+
+**Techniques**
+
+| Technique | Idea | When |
+|---|---|---|
+| **Be specific** | say the audience, length, tone and format | always |
+| **Few-shot examples** | show, don't only tell | the format or style is hard to describe |
+| **Delimiters and tags** | fence off documents from instructions | any prompt containing pasted material |
+| **Step-by-step reasoning** | ask it to work through the problem before answering, or use a reasoning model | multi-step logic and arithmetic |
+| **Structured output** | request JSON matching a schema; many APIs can enforce it | another program will read the answer |
+| **Prompt chaining** | split a big job into several small calls, each checked | long or risky tasks |
+
+#%% fig prompt
+#%% md
+> **Named mistake: The Mind-Reading Prompt.** "Summarise this" leaves the model to guess the reader, the length and what matters. Vague prompts get average answers. Write down what you would tell a new hire.
+
+**What a real call looks like** (for reading; not run here). The shape is the same across providers: a model name, a system message, a list of messages, and limits.
+
+```python
+from anthropic import Anthropic            # other providers' SDKs have the same shape
+client = Anthropic()                        # reads the API key from an environment variable
+
+response = client.messages.create(
+    model="<current-model-name>",           # look up the current name; they change often
+    max_tokens=300,
+    system="You are a support assistant for GharTech. Use only the policy text provided.",
+    messages=[{"role": "user", "content": prompt}],
+)
+print(response.content[0].text)
+```
+
+#%% plan Assemble a prompt from parts
+1. Write a template with a slot for each part: role, rules, context, examples, question, format.
+2. Fill it for one customer question and one policy snippet.
+3. Print it, and estimate how many tokens it will cost.
+
+#%% code
+def build_prompt(question, context_chunks, examples=()):
+    context = "\n".join(f'<policy id="{c["id"]}">{c["text"]}</policy>' for c in context_chunks)
+    shots = "\n".join(f"Q: {q}\nA: {a}" for q, a in examples)
+    return (
+        "You are a support assistant for GharTech.\n"                                   # role and task
+        "Rules: use only the policy text below. If the answer is not there, say you do not know.\n"   # rules
+        f"<policies>\n{context}\n</policies>\n"                                          # context, fenced off
+        + (f"Examples:\n{shots}\n" if shots else "")                                     # few-shot examples
+        + f"Customer question: {question}\n"                                             # the input
+        "Answer in one or two sentences, then list the policy ids you used."             # output format
+    )
+
+demo = build_prompt("How long is the warranty on a mixer?",
+                    [{"id": "P1", "text": "Mixers and blenders carry a two-year warranty from the date of purchase."}],
+                    examples=[("Can I return a kettle?", "Yes, within 10 days if unused. [P4]")])
+print(demo, "\n\nestimated tokens:", estimate_tokens(demo))

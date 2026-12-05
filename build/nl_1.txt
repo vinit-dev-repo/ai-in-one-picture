@@ -1,0 +1,364 @@
+#%% md
+# Natural Language Processing in One Picture
+## From counting words to attention and transformers
+
+**The story.** Leela sells tea online under the name **Chai Junction**. Reviews, questions and search queries pour in as plain text, and she cannot read them all. You are going to teach a computer to read for her. Each thing she asks for needs one more idea from natural language processing (NLP).
+
+Each idea is built the same way: **in plain words**, **by hand**, **the formula**, **the plan**, then **code** that checks the hand result. Everything runs on NumPy and scikit-learn; framework code is shown for reading.
+
+### Leela's requests (the map of this sheet)
+
+| # | Leela asks | Idea you need |
+|---|---|---|
+| 1 | "The computer cannot read. Where do we start?" | Tokens, vocabulary, bag of words, TF-IDF |
+| 2 | "Is this review happy or angry?" | Text classification: Naive Bayes, logistic regression |
+| 3 | "'Fresh' and 'aromatic' mean nearly the same to me." | Word embeddings and vector spaces |
+| 4 | "Customers type 'chia' when they mean 'chai'." | Edit distance |
+| 5 | "Guess the next word as they type." | N-gram language models and perplexity |
+| 6 | "Word order matters: 'not good' is not 'good'." | RNNs, LSTMs and GRUs |
+| 7 | "Translate reviews from Hindi." | Sequence-to-sequence, attention, beam search, BLEU |
+| 8 | "What is this transformer everyone uses?" | Self-attention and the transformer block |
+| 9 | "Do I have to train it myself?" | Subword tokens, BERT, GPT, T5, fine-tuning |
+
+#%% code
+# Setup: run this cell first.
+import re, warnings
+from collections import Counter
+import numpy as np
+import matplotlib.pyplot as plt
+
+warnings.filterwarnings("ignore")
+rng = np.random.default_rng(42)
+np.set_printoptions(precision=3, suppress=True)
+
+BLUE, ORANGE, AQUA, YELLOW = "#338ced", "#e76624", "#00a888", "#d28e05"
+GROUND, INK, MUTED, RULE = "#262626", "#ffffff", "#9e9e9e", "#434343"
+plt.rcParams.update({
+    "figure.figsize": (6.4, 3.8), "figure.dpi": 110,
+    "figure.facecolor": GROUND, "axes.facecolor": GROUND, "savefig.facecolor": GROUND,
+    "text.color": INK, "legend.labelcolor": "#efefef",
+    "axes.spines.top": False, "axes.spines.right": False,
+    "axes.edgecolor": MUTED, "axes.labelcolor": MUTED, "axes.titlecolor": INK,
+    "axes.titlesize": 11, "axes.titleweight": "bold", "axes.titlelocation": "left",
+    "xtick.color": MUTED, "ytick.color": MUTED,
+    "axes.grid": True, "axes.axisbelow": True, "grid.color": RULE, "grid.linewidth": 0.6,
+    "lines.linewidth": 1.8, "legend.frameon": False,
+})
+
+# Leela's review box: a small, made-up set so every number can be checked by eye.
+reviews = [
+    ("the tea is fresh and aromatic", 1), ("lovely fresh flavour, fast delivery", 1), ("great taste and great price", 1),
+    ("aromatic and smooth, will order again", 1), ("fresh leaves, lovely aroma", 1), ("fast delivery and great packaging", 1),
+    ("smooth taste, great value", 1), ("lovely tea, very fresh", 1), ("great aroma and smooth finish", 1), ("will order again, fast and fresh", 1),
+    ("the tea is stale and bitter", 0), ("slow delivery, broken packaging", 0), ("bitter taste and weak aroma", 0),
+    ("stale leaves, very disappointing", 0), ("weak flavour, poor value", 0), ("slow and poor service", 0),
+    ("disappointing taste, will not order again", 0), ("broken box and stale tea", 0), ("poor packaging, slow delivery", 0), ("bitter and weak, not fresh", 0),
+]
+texts = [t for t, _ in reviews]; labels = np.array([y for _, y in reviews])
+print(len(texts), "reviews |", labels.sum(), "happy,", (1 - labels).sum(), "unhappy")
+
+#%% md
+---
+# 1. From text to numbers
+
+> **Leela:** "The computer cannot read. Where do we start?"
+
+**In plain words.** Models do arithmetic, so text must become numbers. Three steps:
+
+1. **Tokenise**: cut the text into pieces called **tokens** (for now, words).
+2. Build a **vocabulary**: the list of every distinct token, each with an id number.
+3. **Vectorise**: turn each text into a vector with one slot per vocabulary word.
+
+The simplest vector is the **bag of words**: each slot holds how many times that word appears. Word order is thrown away, as if the words were shaken in a bag.
+
+**By hand.** Two reviews: "good tea" and "bad tea". Vocabulary: [bad, good, tea].
+
+| Review | bad | good | tea |
+|---|---|---|---|
+| "good tea" | 0 | 1 | 1 |
+| "bad tea" | 1 | 0 | 1 |
+
+"tea" appears in both, so it tells them apart no better than a blank. **TF-IDF** fixes that: weight each count by how *rare* the word is across all the texts.
+
+**The formula.**
+
+$$\text{tf-idf}(w, d) = \underbrace{\text{count of } w \text{ in } d}_{\text{term frequency}} \times \underbrace{\ln\frac{N}{\text{number of texts containing } w}}_{\text{inverse document frequency}}$$
+
+**By hand.** With $N = 4$ texts: a word found in only 1 of them has idf $\ln(4/1) = 1.39$. A word found in all 4 has idf $\ln(4/4) = 0$ and vanishes.
+
+| Cleaning step | Example | Caution |
+|---|---|---|
+| Lowercase | "Tea" → "tea" | loses "US" versus "us" |
+| Remove punctuation | "fresh!" → "fresh" | "!" can carry feeling |
+| Remove stop words | drop "the", "is", "and" | "not" is often on the list, and it flips meaning |
+| Stemming / lemmatising | "leaves" → "leaf" | crude stemmers make non-words |
+| N-grams | also count pairs such as "not good" | vocabulary grows fast |
+
+#%% fig pipeline
+#%% md
+> **Named mistake: The Vanishing Not.** Standard stop-word lists remove "not", "no" and "never". "The tea is not fresh" then becomes "tea fresh", the opposite of what was said. Check what a cleaning step removes before trusting it.
+
+#%% plan Turn reviews into vectors
+1. Tokenise: lowercase the text and pull out runs of letters.
+2. Build the vocabulary from every review, sorted, with an id per word.
+3. Bag of words: for each review, count how often each vocabulary word appears.
+4. Check the result against scikit-learn's `CountVectorizer`.
+5. TF-IDF by hand for one word, using the formula above.
+
+#%% code
+def tokenise(text):
+    return re.findall(r"[a-z]+", text.lower())          # lowercase, keep runs of letters
+
+vocab = sorted({w for t in texts for w in tokenise(t)})
+word_id = {w: i for i, w in enumerate(vocab)}
+print(len(vocab), "words in the vocabulary, e.g.", vocab[:8])
+
+def bag_of_words(text):
+    vec = np.zeros(len(vocab), dtype=int)
+    for w in tokenise(text):
+        if w in word_id:                                  # words never seen in training are ignored
+            vec[word_id[w]] += 1
+    return vec
+
+BoW = np.array([bag_of_words(t) for t in texts])          # shape (reviews, vocabulary)
+from sklearn.feature_extraction.text import CountVectorizer, TfidfVectorizer
+assert (BoW == CountVectorizer(token_pattern=r"[a-z]+").fit_transform(texts).toarray()).all()
+print("matrix shape:", BoW.shape, "| first review:", {vocab[i]: int(c) for i, c in enumerate(BoW[0]) if c})
+
+docs_with = lambda w: int((BoW[:, word_id[w]] > 0).sum())
+for w in ("fresh", "and", "aromatic"):
+    print(f"{w:9} in {docs_with(w):2} of {len(texts)} reviews -> idf {np.log(len(texts) / docs_with(w)):.2f}")
+
+#%% md
+---
+# 2. Happy or angry? Text classification
+
+> **Leela:** "Is this review happy or angry?"
+
+**In plain words.** **Naive Bayes** asks, for each word in a review: "how much more often does this word show up in happy reviews than in unhappy ones?" It multiplies those ratios together. It is called *naive* because it treats every word as independent of the others, which is false and works surprisingly well.
+
+**By hand.** Suppose the happy reviews contain 10 words in total, the unhappy ones also 10, and the vocabulary has 8 words. "fresh" appears 3 times in happy reviews and never in unhappy ones.
+
+A zero count would make the whole product zero, so add 1 to every count (**Laplace smoothing**):
+
+- $P(\text{fresh} \mid \text{happy}) = (3 + 1) / (10 + 8) = 0.22$
+- $P(\text{fresh} \mid \text{unhappy}) = (0 + 1) / (10 + 8) = 0.056$
+- Ratio: **4**. Seeing "fresh" makes "happy" four times more likely.
+
+**The formula.** Multiply the ratios, or equivalently add their logarithms, which avoids tiny numbers:
+
+$$\text{score} = \ln\frac{P(\text{happy})}{P(\text{unhappy})} + \sum_{w \in \text{review}} \ln\frac{P(w \mid \text{happy})}{P(w \mid \text{unhappy})} \qquad P(w \mid c) = \frac{\text{count}(w, c) + 1}{\text{words in } c + |V|}$$
+
+A positive score means happy.
+
+**Why this method, and the alternatives**
+
+| Method | Strength | Weakness |
+|---|---|---|
+| **Naive Bayes** | tiny, instant, good with very little data | ignores word order and word interactions |
+| **Logistic regression on TF-IDF** | a strong, cheap default; weights are readable | still ignores order beyond n-grams |
+| **Fine-tuned transformer** (section 9) | understands order, negation, context | needs a GPU and more care |
+| **Prompting a large language model** | no training at all | cost per call; see `07-generative-ai-llms-rag-agents` |
+
+> **Named mistake: The Unseen Word Zero.** Without smoothing, one word that never appeared in a class gives probability zero and wipes out every other clue in the review. Always smooth.
+
+#%% plan Build Naive Bayes from counts
+1. Check the hand arithmetic for "fresh".
+2. Count how often each word appears in happy reviews and in unhappy reviews.
+3. Add 1 to every count and turn the counts into probabilities.
+4. For each word, store the log of (probability in happy ÷ probability in unhappy).
+5. Score a new review by adding up the stored values of its words.
+6. Compare with scikit-learn's Naive Bayes and with logistic regression on TF-IDF.
+
+#%% code
+print("by hand:", round((3 + 1) / (10 + 8), 3), round((0 + 1) / (10 + 8), 3), "ratio", (3 + 1) / (0 + 1))
+
+happy_counts = BoW[labels == 1].sum(axis=0) + 1           # Laplace smoothing: +1 everywhere
+sad_counts = BoW[labels == 0].sum(axis=0) + 1
+log_ratio = np.log(happy_counts / happy_counts.sum()) - np.log(sad_counts / sad_counts.sum())
+prior = np.log(labels.mean() / (1 - labels.mean()))       # 0 here: the classes are balanced
+
+def score(text):
+    return prior + bag_of_words(text) @ log_ratio         # add the log-ratios of the words present
+
+top = np.argsort(log_ratio)
+print("most unhappy words:", [vocab[i] for i in top[:4]], "| most happy words:", [vocab[i] for i in top[-4:]])
+
+new_reviews = ["fresh and smooth, lovely", "stale and bitter, poor value", "fast delivery but weak flavour"]
+from sklearn.naive_bayes import MultinomialNB
+from sklearn.linear_model import LogisticRegression
+from sklearn.pipeline import make_pipeline
+nb = MultinomialNB().fit(BoW, labels)
+lr = make_pipeline(TfidfVectorizer(token_pattern=r"[a-z]+"), LogisticRegression()).fit(texts, labels)
+for r in new_reviews:
+    assert (score(r) > 0) == bool(nb.predict([bag_of_words(r)])[0])
+    print(f"{r!r:40} score {score(r):+.2f} | NB {'happy' if score(r) > 0 else 'unhappy':7} | LR P(happy) {lr.predict_proba([r])[0, 1]:.2f}")
+
+#%% md
+---
+# 3. Words as points in space
+
+> **Leela:** "'Fresh' and 'aromatic' mean nearly the same to me."
+
+**In plain words.** In a bag of words, "fresh" and "aromatic" are as unrelated as "fresh" and "broken": each just has its own slot. A **word embedding** gives every word a short vector of real numbers, placed so that words used in similar ways sit close together. The guiding idea: *you know a word by the company it keeps.*
+
+**By hand.** A made-up 2-number embedding where the first number means "is a capital city" and the second means "is about Japan":
+
+| Word | Vector |
+|---|---|
+| India | [0, 0] |
+| Delhi | [1, 0] |
+| Japan | [0, 1] |
+| Tokyo | [1, 1] |
+
+Delhi − India + Japan = [1, 0] − [0, 0] + [0, 1] = [1, 1] = **Tokyo**. Directions in the space carry meaning: "add capital-ness", "move to Japan". Real embeddings have hundreds of dimensions and no one names them, but the same arithmetic works.
+
+**How embeddings are learned**
+
+| Method | Idea |
+|---|---|
+| **Co-occurrence + SVD** | count which words appear near which, then compress the table |
+| **word2vec (skip-gram, CBOW)** | train a tiny network to predict a word from its neighbours, or the neighbours from the word; keep its weights |
+| **GloVe** | fit vectors so their dot products match co-occurrence statistics |
+| **fastText** | word2vec on pieces of words, so unseen words still get a vector |
+| **Contextual embeddings** (section 9) | the vector for "bank" depends on the sentence it is in |
+
+Similarity between vectors is measured with **cosine similarity** (see `02-maths-for-data-science`): 1 for the same direction, 0 for unrelated.
+
+#%% fig embed
+#%% md
+> **Named mistake: One Vector per Word.** Classic embeddings give "bank" a single vector, a blend of river banks and money banks. They also absorb the biases of the text they were trained on. Contextual models fix the first problem and inherit the second.
+
+#%% plan Learn embeddings from who sits next to whom
+1. Check the capital-city arithmetic.
+2. Count, for every pair of words, how often they appear in the same review.
+3. Compress that big table to 4 numbers per word with SVD.
+4. Write cosine similarity.
+5. List the nearest neighbours of "fresh" and of "slow".
+
+#%% code
+E = {"India": np.array([0, 0]), "Delhi": np.array([1, 0]), "Japan": np.array([0, 1]), "Tokyo": np.array([1, 1])}
+target = E["Delhi"] - E["India"] + E["Japan"]
+print("Delhi - India + Japan =", target, "->", min(E, key=lambda w: np.linalg.norm(E[w] - target)))
+
+present = (BoW > 0).astype(float)
+cooc = present.T @ present                                  # (word, word): reviews containing both
+np.fill_diagonal(cooc, 0)
+U, S, _ = np.linalg.svd(np.log1p(cooc))
+vectors = U[:, :4] * S[:4]                                   # 4 numbers per word
+
+def cosine(a, b):
+    return a @ b / (np.linalg.norm(a) * np.linalg.norm(b) + 1e-12)
+
+def neighbours(word, k=4):
+    sims = [(cosine(vectors[word_id[word]], vectors[i]), w) for w, i in word_id.items() if w != word]
+    return [w for _, w in sorted(sims, reverse=True)[:k]]
+
+print("near 'fresh':", neighbours("fresh"))
+print("near 'slow' :", neighbours("slow"))
+
+#%% md
+**Read the output.** With only 20 reviews the neighbours are rough. "aroma" and "aromatic" land near "fresh", as hoped, but so do "bitter" and "weak", because one review says "bitter and weak, not fresh". Counting neighbours captures "talked about together", which is not always "means the same", and tiny data makes it noisy. Real embeddings are trained on billions of words, where the noise averages out.
+
+---
+# 4. Fixing typos: edit distance
+
+> **Leela:** "Customers type 'chia' when they mean 'chai'."
+
+**In plain words.** The **edit distance** between two words is the smallest number of single-letter changes that turns one into the other. Allowed changes: insert a letter, delete a letter, replace a letter. An autocorrect suggests the dictionary word with the smallest distance, breaking ties by how common the word is.
+
+**By hand.**
+
+- "tea" → "team": insert "m". Distance **1**.
+- "chia" → "chai": replace "i" with "a", then "a" with "i". Distance **2**.
+
+**The formula.** Fill a table where cell $(i, j)$ holds the distance between the first $i$ letters of one word and the first $j$ of the other:
+
+$$D[i, j] = \min\begin{cases} D[i-1, j] + 1 & \text{delete} \\ D[i, j-1] + 1 & \text{insert} \\ D[i-1, j-1] + (0 \text{ if the letters match, else } 1) & \text{replace or keep} \end{cases}$$
+
+This is **dynamic programming**: solve small problems once, store the answers, and build bigger answers from them.
+
+#%% plan Measure the distance and suggest a correction
+1. Make a table with one more row and column than the words have letters.
+2. Fill the first row and column: turning nothing into $k$ letters costs $k$.
+3. Fill every other cell with the cheapest of delete, insert, replace-or-keep.
+4. The bottom-right cell is the answer. Check both hand examples.
+5. Suggest the closest vocabulary word for a few typos.
+
+#%% code
+def edit_distance(a, b):
+    D = np.zeros((len(a) + 1, len(b) + 1), dtype=int)
+    D[:, 0], D[0, :] = np.arange(len(a) + 1), np.arange(len(b) + 1)
+    for i in range(1, len(a) + 1):
+        for j in range(1, len(b) + 1):
+            D[i, j] = min(D[i - 1, j] + 1,                               # delete
+                          D[i, j - 1] + 1,                               # insert
+                          D[i - 1, j - 1] + (a[i - 1] != b[j - 1]))      # replace, or keep if equal
+    return int(D[-1, -1])
+
+assert edit_distance("tea", "team") == 1 and edit_distance("chia", "chai") == 2
+frequency = Counter(w for t in texts for w in tokenise(t))
+for typo in ("frsh", "delivry", "aromatik", "biter"):
+    best = min(vocab, key=lambda w: (edit_distance(typo, w), -frequency[w]))   # closest first, then most common
+    print(f"{typo:9} -> {best}  (distance {edit_distance(typo, best)})")
+
+#%% md
+---
+# 5. Guessing the next word
+
+> **Leela:** "Guess the next word as they type."
+
+**In plain words.** A **language model** gives a probability to the next word, given the words so far. The simplest kind looks back only one word: a **bigram** model. It just counts which word followed which in the training text.
+
+**By hand.** Training text, with markers for the start and end of each sentence:
+
+- ⟨s⟩ I like tea ⟨/s⟩
+- ⟨s⟩ I like coffee ⟨/s⟩
+- ⟨s⟩ you like tea ⟨/s⟩
+
+"like" appears 3 times and is followed by "tea" twice: $P(\text{tea} \mid \text{like}) = 2/3$.
+
+Probability of the sentence "I like tea":
+
+$P(\text{I} \mid \langle s\rangle) \times P(\text{like} \mid \text{I}) \times P(\text{tea} \mid \text{like}) \times P(\langle /s\rangle \mid \text{tea}) = \tfrac23 \times 1 \times \tfrac23 \times 1 = $ **0.44**
+
+**The formulas.**
+
+$$P(w_n \mid w_{n-1}) = \frac{\text{count}(w_{n-1}\, w_n)}{\text{count}(w_{n-1})} \qquad \text{perplexity} = P(\text{sentence})^{-1/N}$$
+
+**Perplexity** measures how surprised the model is, on average, per word. Lower is better. Here: $0.44^{-1/4} = $ **1.22**, meaning the model is about as unsure as if it were choosing between 1.2 equally likely words at each step.
+
+Every modern language model, including the largest, is trained to do this same job: predict the next token. What changed is how much context it can use and how it represents it.
+
+> **Named mistake: The Impossible Sentence.** Any word pair the model never saw gets probability zero, so a perfectly sensible new sentence is declared impossible. N-gram models need smoothing or a fallback to shorter contexts. Neural models avoid the problem because similar words share similar vectors.
+
+#%% plan Count pairs, score a sentence, write some text
+1. Add start and end markers to the three training sentences.
+2. Count each word, and each pair of neighbouring words.
+3. Bigram probability = pair count ÷ count of the first word.
+4. Multiply the probabilities along "I like tea" and compute its perplexity.
+5. Generate: start at the start marker and keep choosing a next word at random by its probability.
+
+#%% code
+corpus = ["I like tea", "I like coffee", "you like tea"]
+sentences = [["<s>"] + s.split() + ["</s>"] for s in corpus]
+unigrams = Counter(w for s in sentences for w in s)
+bigrams = Counter(pair for s in sentences for pair in zip(s, s[1:]))
+
+def p(word, previous):
+    return bigrams[(previous, word)] / unigrams[previous]
+
+sentence = ["<s>", "I", "like", "tea", "</s>"]
+prob = np.prod([p(w, prev) for prev, w in zip(sentence, sentence[1:])])
+print(f"P(tea | like) = {p('tea', 'like'):.3f} | P(sentence) = {prob:.3f} | perplexity = {prob ** (-1 / 4):.3f}")
+assert np.isclose(prob, 4 / 9)
+
+def generate(seed):
+    r, word, out = np.random.default_rng(seed), "<s>", []
+    while True:
+        options = [w for (prev, w) in bigrams if prev == word]
+        word = r.choice(options, p=[p(w, word) for w in options])
+        if word == "</s>":
+            return " ".join(out)
+        out.append(str(word))
+print("generated:", [generate(s) for s in range(4)])

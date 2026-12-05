@@ -1,0 +1,294 @@
+#%% md
+# Computer Vision in One Picture
+## From pixels to convolution, CNNs, detection and vision transformers
+
+**The story.** Hari runs a plant nursery and wants an app, **LeafLens**, that looks at photos: recognise a flower, read the handwritten price tags on the pots, find every pot in a picture of a shelf. Each request needs one more idea from computer vision.
+
+Each idea is built the same way: **in plain words**, **by hand**, **the formula**, **the plan**, then **code** in NumPy that checks the hand result. Deep-learning framework code is shown for reading in section 8.
+
+### Hari's requests (the map of this sheet)
+
+| # | Hari asks | Idea you need |
+|---|---|---|
+| 1 | "What does the computer see in a photo?" | Images as arrays: pixels, channels, shapes |
+| 2 | "Find the edges of a leaf." | Filters and convolution |
+| 3 | "How big is the result, and can it shrink?" | Padding, stride, pooling |
+| 4 | "Let it learn its own filters." | The convolutional neural network (CNN) |
+| 5 | "I only have 200 photos." | Data augmentation and transfer learning |
+| 6 | "Which famous networks should I know?" | LeNet to ResNet to vision transformers |
+| 7 | "Find every pot on the shelf." | Detection: boxes, IoU, non-max suppression |
+| 8 | "Colour in exactly which pixels are leaf." | Segmentation |
+| 9 | "Is this the same plant as that one?" | Embeddings, Siamese networks, triplet loss |
+| 10 | "What is new?" | Vision transformers, CLIP, Segment Anything, generators |
+
+#%% code
+# Setup: run this cell first.
+import warnings
+import numpy as np
+import matplotlib.pyplot as plt
+from scipy import ndimage, signal
+from sklearn.datasets import load_sample_image, load_digits
+
+warnings.filterwarnings("ignore")
+rng = np.random.default_rng(42)
+np.set_printoptions(precision=2, suppress=True)
+
+BLUE, ORANGE, AQUA, YELLOW = "#338ced", "#e76624", "#00a888", "#d28e05"
+GROUND, INK, MUTED, RULE = "#262626", "#ffffff", "#9e9e9e", "#434343"
+plt.rcParams.update({
+    "figure.figsize": (6.4, 3.8), "figure.dpi": 110,
+    "figure.facecolor": GROUND, "axes.facecolor": GROUND, "savefig.facecolor": GROUND,
+    "text.color": INK, "legend.labelcolor": "#efefef",
+    "axes.spines.top": False, "axes.spines.right": False,
+    "axes.edgecolor": MUTED, "axes.labelcolor": MUTED, "axes.titlecolor": INK,
+    "axes.titlesize": 10, "axes.titleweight": "bold", "axes.titlelocation": "left",
+    "xtick.color": MUTED, "ytick.color": MUTED, "axes.grid": False,
+    "lines.linewidth": 1.8, "legend.frameon": False, "image.cmap": "gray",
+})
+
+def show(images, titles, width=10):
+    """Show a row of images with titles."""
+    fig, axes = plt.subplots(1, len(images), figsize=(width, width / len(images) + 0.4))
+    for ax, image, title in zip(np.atleast_1d(axes), images, titles):
+        ax.imshow(image); ax.set_title(title); ax.axis("off")
+    plt.tight_layout(); plt.show()
+
+photo = load_sample_image("flower.jpg")          # a photo that ships with scikit-learn
+print("photo:", photo.shape, photo.dtype, "| values from", photo.min(), "to", photo.max())
+
+#%% md
+---
+# 1. What the computer sees
+
+> **Hari:** "What does the computer see in a photo?"
+
+**In plain words.** A photo is a grid of tiny squares called **pixels**. Each pixel is stored as numbers that say how bright it is. A grey image needs one number per pixel. A colour image needs three: how much **red**, **green** and **blue**. Those three layers are called **channels**.
+
+**By hand.** A 2-by-2 grey image:
+
+| | col 0 | col 1 |
+|---|---|---|
+| **row 0** | 0 (black) | 255 (white) |
+| **row 1** | 128 (mid grey) | 64 (dark grey) |
+
+Its shape is $(2, 2)$. A colour version has shape $(2, 2, 3)$. A pure red pixel is $[255, 0, 0]$.
+
+| Thing | Shape | Note |
+|---|---|---|
+| Grey image | $(H, W)$ | height first, then width |
+| Colour image | $(H, W, 3)$ | channels last: NumPy, Matplotlib, Keras |
+| The same, channels first | $(3, H, W)$ | PyTorch's convention |
+| A batch of images | $(N, H, W, C)$ or $(N, C, H, W)$ | $N$ images at once |
+
+Pixel values are usually whole numbers 0 to 255 (`uint8`). Networks train better on small numbers, so the first step is nearly always to divide by 255.
+
+#%% fig pixels
+#%% md
+> **Named mistake: Row Before Column.** `image[y, x]`, not `image[x, y]`. The first index is the row (down), the second is the column (across). Swapping them silently transposes your crop. Similarly, a library that expects channels first will read a channels-last image as nonsense.
+
+#%% plan Take the photo apart
+1. Build the 2-by-2 grey image by hand and look at its shape.
+2. Read the photo's shape: height, width, channels.
+3. Pull out the red, green and blue channels as three grey images.
+4. Make a grey version with the standard weights (green counts most, because eyes are most sensitive to it).
+5. Crop, flip and shrink the photo with plain array slicing.
+6. Scale the values to the range 0 to 1.
+
+#%% code
+tiny = np.array([[0, 255], [128, 64]], dtype=np.uint8)
+print("tiny grey image:", tiny.shape, "| pixel at row 1, col 0:", tiny[1, 0])
+
+H, W, C = photo.shape
+red, green, blue = photo[:, :, 0], photo[:, :, 1], photo[:, :, 2]
+grey = (0.299 * red + 0.587 * green + 0.114 * blue).astype(np.uint8)       # weighted average of the channels
+
+crop = photo[80:330, 200:500]              # rows 80..329, columns 200..499
+flipped = photo[:, ::-1]                   # reverse the column order: a mirror image
+small = photo[::8, ::8]                    # keep every 8th pixel: a crude shrink
+show([photo, red, grey, crop, flipped, small], ["original", "red channel", "grey", "crop", "mirrored", f"shrunk to {small.shape[:2]}"], width=13)
+
+scaled = photo.astype(np.float32) / 255.0
+print("after scaling:", scaled.dtype, "from", scaled.min(), "to", scaled.max())
+
+#%% md
+---
+# 2. Filters and convolution
+
+> **Hari:** "Find the edges of a leaf."
+
+**In plain words.** An **edge** is a place where brightness changes suddenly. To find edges, slide a small grid of numbers, a **filter** (or **kernel**), across the image. At each position, multiply the filter by the patch of image under it, entry by entry, and add everything up. That one number says "how strongly does this patch match the pattern the filter looks for?" Sliding it everywhere is **convolution**, and the grid of answers is a **feature map**.
+
+**By hand.** A 4-by-4 image, bright on the left and dark on the right, and a filter that looks for "bright on the left, dark on the right":
+
+$$\text{image} = \begin{bmatrix} 10 & 10 & 0 & 0 \\ 10 & 10 & 0 & 0 \\ 10 & 10 & 0 & 0 \\ 10 & 10 & 0 & 0 \end{bmatrix} \qquad \text{filter} = \begin{bmatrix} 1 & 0 & -1 \\ 1 & 0 & -1 \\ 1 & 0 & -1 \end{bmatrix}$$
+
+Place the filter on the top-left 3-by-3 patch. Left column: three 10s times 1 = 30. Middle column times 0 = 0. Right column: three 0s times −1 = 0. Total **30**. Slide one step right: left column 30, right column 0, total **30**. The output is 2-by-2 and every entry is 30: an edge everywhere the filter fits.
+
+On a flat patch of all 10s, the left column gives +30, the right gives −30, total **0**. No edge.
+
+**The formula.** For an image $I$ and an $f \times f$ filter $K$:
+
+$$\text{out}[i, j] = \sum_{a=0}^{f-1}\sum_{b=0}^{f-1} I[i+a,\ j+b]\;K[a, b]$$
+
+| Filter | Numbers | Finds |
+|---|---|---|
+| Vertical edge | $\begin{bmatrix} 1&0&-1\\1&0&-1\\1&0&-1 \end{bmatrix}$ | left-to-right brightness changes |
+| Horizontal edge | the same, turned on its side | top-to-bottom changes |
+| Sobel | $\begin{bmatrix} 1&0&-1\\2&0&-2\\1&0&-1 \end{bmatrix}$ | edges, with extra weight on the centre row |
+| Box blur | all entries $1/9$ | the local average: smooths noise |
+| Sharpen | $\begin{bmatrix} 0&-1&0\\-1&5&-1\\0&-1&0 \end{bmatrix}$ | boosts differences from neighbours |
+
+#%% fig conv
+#%% md
+> **Named mistake: Convolution That Is Not.** Deep-learning libraries do not flip the filter before sliding it, which strictly makes the operation *cross-correlation*. Classical libraries such as `scipy.signal.convolve2d` do flip. Since networks learn their filters, the flip makes no difference to them, but it will make your hand-checks disagree. Use `correlate2d` to match.
+
+#%% plan Slide a filter by hand, then over the photo
+1. Write the 4-by-4 image and the vertical-edge filter.
+2. Long way: two loops move the window; at each stop multiply patch by filter and add.
+3. Short way: let SciPy do the same and check the answers match.
+4. Run the vertical-edge, horizontal-edge and blur filters over the grey photo.
+5. Combine the two edge maps into one "edge strength" picture.
+
+#%% code
+image = np.array([[10, 10, 0, 0]] * 4, dtype=float)
+vertical = np.array([[1, 0, -1]] * 3, dtype=float)
+
+def slide(image, kernel):
+    """Cross-correlation with no padding, the way CNN layers do it."""
+    f = kernel.shape[0]
+    out = np.zeros((image.shape[0] - f + 1, image.shape[1] - f + 1))
+    for i in range(out.shape[0]):
+        for j in range(out.shape[1]):
+            out[i, j] = (image[i:i + f, j:j + f] * kernel).sum()      # multiply the patch by the filter, add up
+    return out
+
+by_hand = slide(image, vertical)
+assert np.allclose(by_hand, signal.correlate2d(image, vertical, mode="valid")) and np.allclose(by_hand, 30)
+print("edge response:\n", by_hand, "\nflat patch response:", slide(np.full((3, 3), 10.0), vertical))
+
+g = grey.astype(float)
+edges_v = signal.correlate2d(g, vertical, mode="same")
+edges_h = signal.correlate2d(g, vertical.T, mode="same")
+blur = signal.correlate2d(g, np.full((9, 9), 1 / 81), mode="same")
+strength = np.hypot(edges_v, edges_h)                                  # combine both directions
+show([grey, np.abs(edges_v), np.abs(edges_h), strength, blur],
+     ["grey photo", "vertical edges", "horizontal edges", "edge strength", "9x9 blur"], width=13)
+
+#%% md
+---
+# 3. Padding, stride and pooling
+
+> **Hari:** "How big is the result, and can it shrink?"
+
+**In plain words.**
+
+- **Padding** adds a border of zeros around the image so the filter can sit on the edge pixels and the output does not shrink.
+- **Stride** is how far the filter jumps between stops. A stride of 2 skips every other position and halves the output.
+- **Pooling** shrinks a feature map by keeping one number per small block: the largest (**max pooling**) or the average.
+
+**The formula.** For input size $n$, filter size $f$, padding $p$ and stride $s$:
+
+$$n_{\text{out}} = \left\lfloor \frac{n + 2p - f}{s} \right\rfloor + 1$$
+
+**By hand.**
+
+| Situation | Calculation | Output size |
+|---|---|---|
+| 8-wide image, 3-wide filter, no padding ("valid") | (8 + 0 − 3) / 1 + 1 | 6 |
+| the same with padding 1 ("same") | (8 + 2 − 3) / 1 + 1 | 8 |
+| 8-wide image, 2-wide pool, stride 2 | (8 + 0 − 2) / 2 + 1 | 4 |
+| 7-wide image, 3-wide filter, stride 2 | ⌊(7 − 3) / 2⌋ + 1 | 3 |
+
+**Max pooling, by hand.** The block $\begin{bmatrix} 1 & 3 \\ 2 & 9 \end{bmatrix}$ becomes **9**. Pooling says "was this feature found anywhere in this little area?", which makes the network less fussy about exact position.
+
+> **Named mistake: The Shrinking Image.** Without padding, every 3-by-3 convolution removes one pixel from each side. Ten layers remove twenty pixels, and edge pixels are seen by far fewer filter positions than centre pixels. Use "same" padding unless you want the shrink.
+
+#%% plan Check the size formula and build pooling
+1. Write the output-size formula as a function and test it on the four hand examples.
+2. Max pooling: cut the map into 2-by-2 blocks and keep the largest value in each.
+3. Check the hand block, then pool a real 8-by-8 digit down to 4-by-4.
+
+#%% code
+def out_size(n, f, p=0, s=1):
+    return (n + 2 * p - f) // s + 1
+
+print([out_size(8, 3), out_size(8, 3, p=1), out_size(8, 2, s=2), out_size(7, 3, s=2)], "(by hand: 6, 8, 4, 3)")
+
+def max_pool(x, size=2):
+    h, w = x.shape[0] // size, x.shape[1] // size
+    return x[:h * size, :w * size].reshape(h, size, w, size).max(axis=(1, 3))      # group into blocks, take each block's max
+
+print("pooled block:", max_pool(np.array([[1.0, 3.0], [2.0, 9.0]])))
+digits = load_digits()
+show([digits.images[0], max_pool(digits.images[0])], ["8x8 digit", "after 2x2 max pooling: 4x4"], width=4.5)
+
+#%% md
+---
+# 4. The convolutional neural network
+
+> **Hari:** "Let it learn its own filters."
+
+**In plain words.** So far you chose the filters. A **convolutional neural network (CNN)** *learns* them: the numbers in each filter are weights, adjusted by gradient descent like any others. Early layers end up with edge and colour detectors; middle layers combine those into textures and corners; late layers respond to petals, leaves and whole flowers.
+
+**Why not an ordinary fully connected network?**
+
+**By hand: counting weights.** A modest colour photo is 224 × 224 × 3 = 150,528 numbers.
+
+- A dense layer from that to 1,000 neurons needs 150,528 × 1,000 ≈ **150 million** weights.
+- A convolution layer with 16 filters of size 3 × 3 over 3 channels needs (3 × 3 × 3 + 1) × 16 = **448** weights, whatever the image size.
+
+| Idea | Meaning | Benefit |
+|---|---|---|
+| **Parameter sharing** | the same filter is used at every position | far fewer weights |
+| **Local connections** | each output depends only on a small patch | matches how images are built |
+| **Translation equivariance** | shift the flower and the feature map shifts with it | a petal is a petal anywhere in the frame |
+
+**A filter over many channels.** On a colour image a "3 × 3 filter" is really 3 × 3 × 3: one small grid per input channel, all summed into one number. A layer with 16 filters produces 16 feature maps, which become the 16 input channels of the next layer.
+
+**The standard layout**
+
+#%% fig cnn
+#%% md
+> **Named mistake: Counting the Wrong Weights.** A convolution layer's weight count depends on filter size, input channels and number of filters, never on the image's height or width. The count is $(f \cdot f \cdot c_{\text{in}} + 1) \cdot c_{\text{out}}$; the "+1" is one bias per filter.
+
+#%% plan Do hand-made filters help read price tags?
+1. Take the 8-by-8 price-tag digits and split them into training and test sets.
+2. Baseline: logistic regression straight on the 64 raw pixels.
+3. Build a one-layer "CNN" by hand: slide six fixed filters over each digit, apply ReLU, max-pool.
+4. Flatten those feature maps and train the same logistic regression on them.
+5. Compare the two test accuracies.
+6. Count the weights of a real convolution layer with the formula.
+
+#%% code
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import train_test_split
+
+Xd, yd = digits.images / 16.0, digits.target
+Xtr, Xte, ytr, yte = train_test_split(Xd, yd, test_size=0.3, random_state=0, stratify=yd)
+
+filters = [vertical, vertical.T, -vertical, -vertical.T,
+           np.array([[1, 1, 0], [1, 0, -1], [0, -1, -1]], dtype=float),      # one diagonal
+           np.array([[0, 1, 1], [-1, 0, 1], [-1, -1, 0]], dtype=float)]      # the other diagonal
+
+def conv_features(images):
+    feats = []
+    for img in images:
+        maps = [max_pool(np.maximum(0, signal.correlate2d(img, k, mode="same"))) for k in filters]   # conv, ReLU, pool
+        feats.append(np.concatenate([m.ravel() for m in maps]))
+    return np.array(feats)
+
+raw = LogisticRegression(max_iter=2000).fit(Xtr.reshape(len(Xtr), -1), ytr)
+conv = LogisticRegression(max_iter=2000).fit(conv_features(Xtr), ytr)
+print(f"raw pixels (64 numbers)          : test accuracy {raw.score(Xte.reshape(len(Xte), -1), yte):.3f}")
+print(f"conv + ReLU + pool (6 x 16 = 96) : test accuracy {conv.score(conv_features(Xte), yte):.3f}")
+
+conv_weights = lambda f, c_in, c_out: (f * f * c_in + 1) * c_out
+print("weights in a 3x3 conv, 3 -> 16 channels:", conv_weights(3, 3, 16), "| dense 224x224x3 -> 1000:", f"{224 * 224 * 3 * 1000:,}")
+
+#%% md
+**Read the output.** Six hand-drawn edge filters, ReLU and pooling do at least as well as the raw pixels. The gain is small here because an 8 × 8 digit is tiny and already centred; raw pixels are a strong baseline. On real photos, where the object can be anywhere and the image has hundreds of thousands of pixels, the gap is enormous. A real CNN learns dozens of filters per layer, stacks several layers, and tunes all of it to the task.
+
+<details><summary><b>Check yourself:</b> a layer has 32 filters of size 5 × 5 and its input has 16 channels. How many weights?</summary>
+
+(5 × 5 × 16 + 1) × 32 = 401 × 32 = 12,832.
+</details>

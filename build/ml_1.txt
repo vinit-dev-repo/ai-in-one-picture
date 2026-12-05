@@ -1,0 +1,263 @@
+#%% md
+# Machine Learning in One Picture
+## From "what is it?" to working code, one small step at a time
+
+**The story.** You have just joined **QuickBite**, a food-delivery app, as its first machine learning engineer. Your manager Meera keeps walking over with a new request. Each request needs one new idea, and each idea is built the same way:
+
+1. **In plain words** — the idea with no jargon.
+2. **By hand** — tiny numbers you can check on paper.
+3. **The formula** — the same arithmetic written in symbols.
+4. **Why this formula** — what else we could have used, and when.
+5. **In code** — the long way first, then the library shortcut.
+6. **Named mistake** — the trap almost everyone falls into once.
+
+Sections end with a **Check yourself** question. Try it before opening the answer.
+
+### Meera's requests (the map of this sheet)
+
+| # | Meera asks | Idea you need | Type of learning |
+|---|---|---|---|
+| 1 | "What can ML even do for us?" | The three kinds of learning | — |
+| 2 | "Here is our order data. Is it usable?" | Splitting, scaling, encoding, pipelines | — |
+| 3 | "Tell customers how long delivery will take." | Linear regression, cost, gradient descent | Supervised |
+| 4 | "It works on old orders and fails on new ones." | Overfitting and regularization | Supervised |
+| 5 | "Warn me if an order will be late: yes or no." | Logistic regression | Supervised |
+| 6 | "Your model is 90% accurate. Is that good?" | Precision, recall, F1, ROC | Evaluation |
+| 7 | "It is still not good enough. What do we try next?" | Bias, variance, learning curves, tuning | Diagnosis |
+| 8 | "I need rules I can explain to support staff." | Decision trees and tree ensembles | Supervised |
+| 9 | "Are there other models worth a try?" | KNN, Naive Bayes, SVM, neural networks | Supervised |
+| 10 | "What kinds of customers do we have?" | Clustering | Unsupervised |
+| 11 | "Too many columns. Show it on one chart." | PCA | Unsupervised |
+| 12 | "Catch strange orders before we refund them." | Anomaly detection | Unsupervised |
+| 13 | "Suggest dishes each person will like." | Recommender systems | Mixed |
+| 14 | "Teach the rider app to pick good routes." | Reinforcement learning | Reinforcement |
+| 15 | "Now put it in front of real customers." | Explaining, saving, monitoring, fairness | Practice |
+
+**One convention everywhere:** rows are examples (orders), columns are features. A data table `X` has shape `(m, n)`: `m` orders, `n` features.
+
+#%% code
+# Setup: run this cell first.
+import warnings
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import sklearn
+
+warnings.filterwarnings("ignore")
+rng = np.random.default_rng(42)          # fixed seed: you see the same numbers every run
+np.set_printoptions(precision=3, suppress=True)
+
+# One colour per idea, always in this order.
+BLUE, ORANGE, AQUA, YELLOW = "#338ced", "#e76624", "#00a888", "#d28e05"
+GROUND, INK, MUTED, RULE = "#262626", "#ffffff", "#9e9e9e", "#434343"   # dark ground, like the diagrams
+plt.rcParams.update({
+    "figure.figsize": (6.4, 3.8), "figure.dpi": 110,
+    "figure.facecolor": GROUND, "axes.facecolor": GROUND, "savefig.facecolor": GROUND,
+    "text.color": INK, "legend.labelcolor": "#efefef",
+    "axes.spines.top": False, "axes.spines.right": False,
+    "axes.edgecolor": MUTED, "axes.labelcolor": MUTED, "axes.titlecolor": INK,
+    "axes.titlesize": 11, "axes.titleweight": "bold", "axes.titlelocation": "left",
+    "xtick.color": MUTED, "ytick.color": MUTED,
+    "axes.grid": True, "axes.axisbelow": True, "grid.color": RULE, "grid.linewidth": 0.6,
+    "lines.linewidth": 2, "legend.frameon": False,
+})
+print("scikit-learn", sklearn.__version__, "| numpy", np.__version__, "| pandas", pd.__version__)
+
+#%% md
+---
+# 1. The three kinds of learning
+
+**In plain words.** Machine learning means a program gets better at a task by looking at examples, instead of being given every rule by hand.
+
+| Kind | What you give it | What it learns | QuickBite example |
+|---|---|---|---|
+| **Supervised** | Inputs **with** the right answers | To predict the answer for a new input | Past orders with their real delivery times |
+| **Unsupervised** | Inputs only, no answers | Structure hidden in the data | Customer order histories, to find groups |
+| **Reinforcement** | A world to act in and a score | Which action to take in each situation | A rider choosing which street to take |
+
+Supervised learning has two flavours:
+
+- **Regression** predicts a number (delivery time in minutes).
+- **Classification** predicts a category (late or on time).
+
+#%% fig kinds
+#%% md
+**Words you will see everywhere**
+
+| Word | Meaning | Symbol |
+|---|---|---|
+| Feature | One input column, such as distance | $x$ |
+| Target / label | The answer we want to predict | $y$ |
+| Example | One row: one order | $(x^{(i)}, y^{(i)})$ |
+| Model | The rule that turns $x$ into a prediction | $f$ |
+| Parameters | The numbers inside the model that learning adjusts | $w, b$ |
+| Prediction | The model's guess | $\hat{y}$ |
+| Training | Adjusting the parameters to fit the examples | — |
+
+<details><summary><b>Check yourself:</b> "Group our restaurants by menu style" — which kind of learning?</summary>
+
+Unsupervised. Nobody has labelled each restaurant with a style, so there are no right answers to learn from. The algorithm must find the groups itself (clustering, section 10).
+</details>
+
+#%% md
+---
+# 2. Getting the data ready
+
+> **Meera:** "Here is our order data. Is it usable?"
+
+**In plain words.** A model is a student. The data is the textbook. Before the student starts, you hide some pages for the exam, fill in the blanks, and put every measurement on a comparable scale.
+
+#%% plan Make a practice order book
+1. Invent 600 orders. Each has a distance, a prep time, a number of items, rain or not, peak hour or not, and a cuisine.
+2. Work out each delivery time from a hidden rule, then add a little random noise, because real life is never exact.
+3. Mark an order **late** if it took more than 45 minutes.
+4. Blank out 20 prep times. Real data always has holes, and we want to practise filling them.
+
+#%% code
+# QuickBite's order book: 600 past orders. (Synthetic, so the lessons are reproducible.)
+m = 600
+orders = pd.DataFrame({
+    "distance_km": rng.uniform(0.5, 9.0, m).round(1),
+    "prep_min":    rng.integers(5, 26, m).astype(float),
+    "items":       rng.integers(1, 7, m),
+    "rain":        rng.binomial(1, 0.25, m),
+    "peak_hour":   rng.binomial(1, 0.40, m),
+    "cuisine":     rng.choice(["pizza", "biryani", "salad", "dessert"], m),
+})
+# The hidden "truth" that produced the delivery times. A real company never sees this line.
+orders["delivery_min"] = (8 + 3.0 * orders.distance_km + 1.0 * orders.prep_min
+                          + 6 * orders.rain + 4 * orders.peak_hour
+                          + rng.normal(0, 3, m)).round(1)
+orders["late"] = (orders.delivery_min > 45).astype(int)       # promise to customers: 45 minutes
+orders.loc[rng.choice(m, 20, replace=False), "prep_min"] = np.nan   # real data has holes
+
+print(orders.shape, "-> (m orders, columns)")
+print("share of late orders:", orders.late.mean().round(3))
+orders.head()
+
+#%% md
+#%% fig dataprep
+#%% md
+## 2.1 Split first: train, validation, test
+
+**In plain words.** Students who see the exam paper while studying score well and learn nothing. So we lock some data away *before* doing anything else.
+
+| Set | Typical share | Job | Analogy |
+|---|---|---|---|
+| **Training** | 60–80% | Fit the parameters | The textbook |
+| **Validation** (also "dev" or "cross-validation") | 10–20% | Choose between models and settings | Mock exams |
+| **Test** | 10–20% | One final, honest score | The real exam, opened once |
+
+#%% plan Lock the exam papers away
+1. Choose the input columns (features) and the two answers we want to predict (time, late or not).
+2. Cut off 20% of the orders as the **test set**. Do not look at it again until the very end.
+3. Cut what is left into **training** (60% of everything) and **validation** (20% of everything).
+4. Check that each set has the same share of late orders, so no set is unusually easy or hard.
+
+#%% code
+from sklearn.model_selection import train_test_split
+
+features = ["distance_km", "prep_min", "items", "rain", "peak_hour", "cuisine"]
+X, y_time, y_late = orders[features], orders["delivery_min"], orders["late"]
+
+# Two cuts: first carve out the test set, then split the rest into train and validation.
+X_trainval, X_test, yt_trainval, yt_test, yl_trainval, yl_test = train_test_split(
+    X, y_time, y_late, test_size=0.20, random_state=0, stratify=y_late)
+X_train, X_val, yt_train, yt_val, yl_train, yl_val = train_test_split(
+    X_trainval, yt_trainval, yl_trainval, test_size=0.25, random_state=0, stratify=yl_trainval)
+
+print("train", X_train.shape, "| validation", X_val.shape, "| test", X_test.shape)
+# stratify keeps the share of late orders the same in every set:
+print("late share:", yl_train.mean().round(3), yl_val.mean().round(3), yl_test.mean().round(3))
+
+#%% md
+## 2.2 Fill the blanks, rescale the numbers, encode the words
+
+**Missing values.** Replace a blank with a sensible stand-in, usually the column's median. This is called **imputation**.
+
+**Scaling, by hand.** Distances are 1, 2, 3 km. Their mean is 2 and their standard deviation is about 0.816.
+
+- 1 km becomes (1 − 2) / 0.816 = −1.22
+- 2 km becomes (2 − 2) / 0.816 = 0
+- 3 km becomes (3 − 2) / 0.816 = +1.22
+
+**The formula (z-score).**
+
+$$x_{\text{scaled}} = \frac{x - \mu}{\sigma}$$
+
+$\mu$ is the column's mean and $\sigma$ its standard deviation. Subtracting centres the column on 0. Dividing makes "one unit" mean "one typical step" in every column.
+
+**Why this formula, and the alternatives**
+
+| Scaler | Rule | Use it when |
+|---|---|---|
+| **Standard (z-score)** | $(x-\mu)/\sigma$ | Default choice for linear models, SVM, KNN, neural networks |
+| **Min-max** | $(x-\min)/(\max-\min)$ | You need values in a fixed 0-to-1 range, such as pixel intensities |
+| **Robust** | $(x-\text{median})/\text{IQR}$ | The column has extreme outliers |
+| **None** | — | Tree models: they only ask "is $x$ above a threshold?", so scale does not matter |
+
+**Encoding words.** A model cannot multiply "pizza" by a weight. **One-hot encoding** turns one column with 4 cuisines into 4 columns of 0s and 1s, with a single 1 marking the cuisine.
+
+#%% plan Put a column on a common scale
+1. Find the column's average.
+2. Find its typical spread (the standard deviation).
+3. For every value: subtract the average, then divide by the spread.
+4. Let `StandardScaler` do the same job and check that the two answers match.
+5. Turn the cuisine words into 0/1 columns, one column per cuisine.
+
+#%% code
+# Long way: z-score by hand, to match the arithmetic above.
+d = np.array([1.0, 2.0, 3.0])
+z_by_hand = (d - d.mean()) / d.std()
+print("by hand :", z_by_hand)
+
+# Shortcut: StandardScaler does the same thing and remembers mu and sigma for later.
+from sklearn.preprocessing import StandardScaler, OneHotEncoder
+z_sklearn = StandardScaler().fit_transform(d.reshape(-1, 1)).ravel()   # sklearn wants a 2-D table
+print("sklearn :", z_sklearn)
+assert np.allclose(z_by_hand, z_sklearn)
+
+# One-hot: one word column becomes one 0/1 column per category.
+enc = OneHotEncoder(sparse_output=False)
+enc.fit(orders[["cuisine"]])                     # learn the list of cuisines
+print(orders["cuisine"].head(3).tolist())
+print(enc.transform(orders[["cuisine"]].head(3)), "columns:", list(enc.categories_[0]))
+
+#%% md
+## 2.3 Bundle the steps in a pipeline
+
+**In plain words.** A **pipeline** is a recipe card: fill blanks, scale, encode, then fit the model. Calling `fit` runs the whole card on the training data. Calling `predict` replays the same steps on new data with the numbers learned from training.
+
+> **Named mistake: The Peeking Trap.** If you compute the mean and standard deviation on *all* the data and split afterwards, information from the test set has leaked into training. Your score looks better than it will be in real life. The cure: split first, and let a pipeline learn every preprocessing number from the training set only.
+
+#%% plan Write the recipe card once
+1. Say which columns are numbers and which are words.
+2. For number columns: fill blanks with the median, then scale.
+3. For word columns: one-hot encode.
+4. Glue both into a single preparation step.
+5. Fit it on the **training set only**, then look at the columns that come out.
+
+#%% code
+from sklearn.pipeline import make_pipeline
+from sklearn.compose import ColumnTransformer
+from sklearn.impute import SimpleImputer
+
+numeric = ["distance_km", "prep_min", "items", "rain", "peak_hour"]
+categorical = ["cuisine"]
+
+def make_prep():
+    """Fresh preprocessing recipe: numbers get imputed and scaled, words get one-hot encoded."""
+    return ColumnTransformer([
+        ("num", make_pipeline(SimpleImputer(strategy="median"), StandardScaler()), numeric),
+        ("cat", OneHotEncoder(handle_unknown="ignore"), categorical),   # unseen cuisine -> all zeros
+    ])
+
+prep = make_prep().fit(X_train)                 # learns medians, means, sigmas from TRAIN only
+print("columns after preparation:", prep.transform(X_train).shape[1])
+print(list(prep.get_feature_names_out()))
+
+#%% md
+<details><summary><b>Check yourself:</b> Why must the scaler be fitted on the training set and only <i>applied</i> to the test set?</summary>
+
+The test set stands in for future orders the model has never seen. If its values help set $\mu$ and $\sigma$, the model has had a glimpse of the exam. Fit on train, then call `transform` on validation and test.
+</details>

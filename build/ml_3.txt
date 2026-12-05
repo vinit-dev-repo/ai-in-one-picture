@@ -1,0 +1,240 @@
+#%% md
+<details><summary><b>Check yourself:</b> The model outputs 0.5 for an order. What is z, and what does the model "think"?</summary>
+
+$z = 0$, because the sigmoid of 0 is 0.5. The order sits exactly on the decision boundary: the model considers late and on time equally likely.
+</details>
+
+---
+# 6. Is the classifier any good?
+
+> **Meera:** "Your model is 90% accurate. Is that good?"
+
+**The story.** Out of 100 orders, 10 were late. A lazy model that says "on time" for every order is right 90 times out of 100, and catches **zero** late orders. Would you ship it?
+
+> **Named mistake: The 90% Mirage.** When one class is rare, accuracy rewards ignoring it. Always ask what a do-nothing model would score, and look at the errors by type.
+
+**By hand.** Your model flags 8 orders as late. 6 of them really were late.
+
+| | Predicted late | Predicted on time |
+|---|---|---|
+| **Really late (10)** | 6 true positives (TP) | 4 false negatives (FN), missed |
+| **Really on time (90)** | 2 false positives (FP), false alarms | 88 true negatives (TN) |
+
+This table is the **confusion matrix**.
+
+| Metric | Question it answers | Formula | Here |
+|---|---|---|---|
+| **Accuracy** | How often is it right overall? | (TP + TN) / all | 94 / 100 = 0.94 |
+| **Precision** | When it raises the alarm, how often is it right? | TP / (TP + FP) | 6 / 8 = 0.75 |
+| **Recall** | Of the truly late orders, how many did it catch? | TP / (TP + FN) | 6 / 10 = 0.60 |
+| **F1** | One number balancing the two | 2PR / (P + R) | 0.9 / 1.35 = 0.67 |
+
+#%% fig confusion
+#%% md
+**Why F1 and not a plain average?** A model with precision 1.0 and recall 0.02 is useless, yet the plain average is 0.51. F1 (the harmonic mean) stays close to the *smaller* number: 0.04 here. Both must be good for F1 to be good.
+
+**Precision or recall?** It depends on which mistake costs more.
+
+| Lean towards | When a miss is... | Example |
+|---|---|---|
+| **Recall** | costly | Missing a late order means an angry customer and a refund |
+| **Precision** | cheap, but a false alarm is costly | Each alarm sends a ₹50 apology voucher |
+
+**The threshold is a dial.** Predicting "late" at probability ≥ 0.5 is only a default. Lower the threshold and you catch more late orders (recall up) with more false alarms (precision down). Raise it and the opposite happens.
+
+#%% plan Count the four kinds of outcome
+1. Rebuild the 100-order example as two lists: the truth, and what the model flagged.
+2. Count the four cells: caught (TP), false alarm (FP), missed (FN), correctly left alone (TN).
+3. Compute accuracy, precision, recall and F1 from those four counts.
+4. Confirm every number with scikit-learn.
+5. Score the lazy model that always says "on time".
+6. Print the confusion matrix of the real late-order model.
+
+#%% code
+from sklearn.metrics import (confusion_matrix, precision_score, recall_score, f1_score,
+                             accuracy_score, roc_auc_score, average_precision_score, classification_report)
+
+# Long way: rebuild the hand example. 1 = late, 0 = on time.
+truth = np.array([1] * 10 + [0] * 90)
+flags = np.array([1] * 6 + [0] * 4 + [1] * 2 + [0] * 88)
+TP = ((flags == 1) & (truth == 1)).sum(); FP = ((flags == 1) & (truth == 0)).sum()
+FN = ((flags == 0) & (truth == 1)).sum(); TN = ((flags == 0) & (truth == 0)).sum()
+precision, recall = TP / (TP + FP), TP / (TP + FN)
+print(f"by hand : accuracy {(TP + TN) / 100:.2f}  precision {precision:.2f}  recall {recall:.2f}  F1 {2 * precision * recall / (precision + recall):.2f}")
+
+# Shortcut: sklearn.
+print(f"sklearn : accuracy {accuracy_score(truth, flags):.2f}  precision {precision_score(truth, flags):.2f}  "
+      f"recall {recall_score(truth, flags):.2f}  F1 {f1_score(truth, flags):.2f}")
+print("lazy 'always on time' model: accuracy", accuracy_score(truth, np.zeros(100)), "| recall", recall_score(truth, np.zeros(100)))
+
+# The real late-order model on validation data. Rows = truth, columns = prediction.
+print(confusion_matrix(yl_val, late_model.predict(X_val)))
+print(classification_report(yl_val, late_model.predict(X_val), target_names=["on time", "late"]))
+
+#%% md
+**Question the plot answers:** if Meera wants to catch at least 97% of late orders, what threshold do we need, and what precision do we pay for it?
+
+#%% plan Turn the threshold dial
+1. Try 97 thresholds between 0.02 and 0.98.
+2. At each one, say "late" when the probability is at or above it, and compute precision and recall.
+3. Find the highest threshold that still catches 97% of late orders.
+4. Plot both curves and mark that threshold.
+
+#%% code
+thresholds = np.linspace(0.02, 0.98, 97)
+prec = [precision_score(yl_val, proba_val >= t, zero_division=1) for t in thresholds]
+rec = [recall_score(yl_val, proba_val >= t) for t in thresholds]
+ok = [t for t, r in zip(thresholds, rec) if r >= 0.97]
+t_star = max(ok)                                   # the highest threshold that still catches 97%
+
+fig, ax = plt.subplots()
+ax.plot(thresholds, prec, color=BLUE, label="precision")
+ax.plot(thresholds, rec, color=ORANGE, label="recall")
+ax.axvline(t_star, color=MUTED, linewidth=1, linestyle="--")
+ax.annotate(f"threshold {t_star:.2f}\nrecall {recall_score(yl_val, proba_val >= t_star):.2f}, "
+            f"precision {precision_score(yl_val, proba_val >= t_star):.2f}",
+            (t_star, 0.25), xytext=(8, 0), textcoords="offset points", color=INK, fontsize=9)
+ax.set(xlabel="threshold on predicted probability", ylabel="score", ylim=(0, 1.05), title="Moving the threshold trades precision for recall")
+ax.legend(loc="lower left"); plt.show()
+
+print("ROC AUC          :", round(roc_auc_score(yl_val, proba_val), 3))
+print("average precision:", round(average_precision_score(yl_val, proba_val), 3))
+
+#%% md
+**Two threshold-free scores**
+
+| Score | Meaning | Good to know |
+|---|---|---|
+| **ROC AUC** | Chance that a random late order gets a higher score than a random on-time one. 0.5 is coin-flipping, 1.0 is perfect | Can look flattering when the positive class is rare |
+| **Average precision** (area under the precision-recall curve) | Average precision across all recall levels | Prefer this for rare-event problems such as fraud |
+
+<details><summary><b>Check yourself:</b> A fraud model has precision 0.95 and recall 0.10. Describe it in plain words.</summary>
+
+It almost never raises a false alarm, and it misses 90% of the fraud. It is trustworthy when it speaks and silent most of the time. Lowering the threshold would catch more fraud at the price of more false alarms.
+</details>
+
+---
+# 7. Diagnosing a model: what to try next
+
+> **Meera:** "It is still not good enough. What do we try next?"
+
+**In plain words.** Do not guess. Compare two numbers, the error on the training set and the error on the validation set, against a **baseline** such as human-level performance or a simple rule.
+
+| Training error | Validation error | Diagnosis | Analogy |
+|---|---|---|---|
+| High (far above baseline) | High, about the same | **High bias** (underfitting) | Did not study enough |
+| Low | Much higher than training | **High variance** (overfitting) | Memorised the practice paper |
+| High | Much higher still | Both | — |
+| Low | Low | Done | — |
+
+**By hand.** Baseline (experienced dispatchers) misjudge 10% of orders. Your model: 11% error on training, 20% on validation.
+
+- Gap from baseline to training: 1 point. Bias is small.
+- Gap from training to validation: 9 points. **Variance is the problem.**
+
+#%% fig diagnose
+#%% md
+**What each fix actually fixes**
+
+| Fix | Helps high variance | Helps high bias |
+|---|---|---|
+| Get more training examples | Yes | |
+| Use fewer features | Yes | |
+| Increase $\lambda$ (more regularization) | Yes | |
+| Add more or better features | | Yes |
+| Add polynomial features or use a more flexible model | | Yes |
+| Decrease $\lambda$ | | Yes |
+
+> **Named mistake: Collecting Data on Faith.** Spending three months gathering more orders will not help a model with high bias. A model too simple to fit 500 orders is still too simple with 500,000. Diagnose first.
+
+**Question the plot answers:** would more data help this model?
+
+#%% plan Would more data help?
+1. Pick one model that is too simple and one that is too flexible.
+2. Train each on a small slice of the data, then a bigger slice, and so on.
+3. Each time, record the error on the orders it trained on and on held-out orders.
+4. Plot both errors against the amount of training data, one panel per model.
+
+#%% code
+from sklearn.model_selection import learning_curve
+from sklearn.tree import DecisionTreeRegressor
+
+fig, axes = plt.subplots(1, 2, figsize=(10, 3.4), sharey=True)
+candidates = [("Too simple: distance only (high bias)", make_pipeline(StandardScaler(), LinearRegression()), X_trainval[["distance_km"]]),
+              ("Too flexible: unpruned tree (high variance)", make_pipeline(make_prep(), DecisionTreeRegressor(random_state=0)), X_trainval)]
+for ax, (title, model, data) in zip(axes, candidates):
+    sizes, train_scores, val_scores = learning_curve(model, data, yt_trainval, cv=5, scoring="neg_mean_absolute_error",
+                                                     train_sizes=np.linspace(0.1, 1.0, 8))
+    ax.plot(sizes, -train_scores.mean(axis=1), color=BLUE, marker="o", markersize=4, label="training error")
+    ax.plot(sizes, -val_scores.mean(axis=1), color=ORANGE, marker="o", markersize=4, label="validation error")
+    ax.set(title=title, xlabel="number of training orders")
+axes[0].set_ylabel("MAE (minutes)"); axes[0].legend()
+plt.tight_layout(); plt.show()
+
+#%% md
+**Read the plots.**
+
+- **Left (high bias):** both curves flatten at a high error and sit close together. More data will not move them. The model needs more features.
+- **Right (high variance):** training error is near zero and validation error sits far above it. That wide gap is the signature of variance. A simpler tree closes it fastest; more data narrows it slowly.
+
+## 7.1 Cross-validation and tuning
+
+**In plain words.** One validation split can be lucky or unlucky. **K-fold cross-validation** cuts the training data into $k$ slices, trains $k$ times, each time holding out a different slice, and averages the scores. It costs $k$ times the compute and gives a steadier number.
+
+Settings you choose before training, such as $\lambda$ or tree depth, are **hyperparameters**. Tuning means trying several and keeping the one with the best cross-validated score.
+
+| Search | How it works | Use it when |
+|---|---|---|
+| **Grid search** | Tries every combination in a grid | 1–3 hyperparameters, few values each |
+| **Random search** | Tries random combinations | Many hyperparameters; usually finds a good one sooner |
+| **Bayesian / successive halving** | Uses earlier results to pick the next trial | Each training run is expensive |
+
+> **Named mistake: Tuning on the Test Set.** If you pick the model that scores best on the test set, the test set has become part of training and its score is no longer honest. Tune on validation or cross-validation. Open the test set once, at the very end.
+
+#%% plan Tune honestly
+1. Cut the training data into 5 slices. Train 5 times, each time testing on a different slice.
+2. Try six values of λ, scoring each one with that 5-slice method.
+3. Keep the λ with the lowest average error.
+4. Only now open the test set, once, for the final score.
+
+#%% code
+from sklearn.model_selection import cross_val_score, GridSearchCV, RandomizedSearchCV
+
+ridge_pipe = make_pipeline(make_prep(), Ridge())
+scores = cross_val_score(ridge_pipe, X_trainval, yt_trainval, cv=5, scoring="neg_mean_absolute_error")
+print("5-fold MAE per fold:", (-scores).round(2), "| mean", (-scores).mean().round(2))
+
+# Grid search over lambda (called alpha in sklearn). Step names come from make_pipeline: "ridge".
+search = GridSearchCV(ridge_pipe, {"ridge__alpha": [0.01, 0.1, 1, 10, 100, 1000]}, cv=5, scoring="neg_mean_absolute_error")
+search.fit(X_trainval, yt_trainval)
+print("best lambda:", search.best_params_["ridge__alpha"], "| cross-validated MAE:", round(-search.best_score_, 2))
+
+# The one and only look at the test set.
+print("final test MAE:", round(mean_absolute_error(yt_test, search.best_estimator_.predict(X_test)), 2), "minutes")
+
+#%% md
+## 7.2 The development loop
+
+Building an ML system is a loop, not a straight line:
+
+1. **Choose** the model, features and data.
+2. **Train** it.
+3. **Diagnose**: bias and variance, then **error analysis**.
+4. Go back to step 1 with what you learned.
+
+**Error analysis** means reading 50 to 100 examples the model got wrong and counting them by cause. If 60 of 100 badly predicted orders were placed during rain, work on rain first.
+
+**More data, cheaply**
+
+| Technique | Idea | QuickBite example |
+|---|---|---|
+| **Data augmentation** | Make new examples by altering real ones in realistic ways | Shift a food photo slightly, change brightness |
+| **Data synthesis** | Generate examples from scratch | Simulated orders for a city we have not launched in |
+| **Transfer learning** | Start from a model trained on a huge related dataset, then fine-tune on your small one | Start from a general image model to recognise our dishes |
+
+This "fix the data, keep the model" way of working is called **data-centric AI**.
+
+<details><summary><b>Check yourself:</b> Training error 2%, validation error 3%, human-level error 1%. A teammate wants a bigger model. Agree?</summary>
+
+Mildly, yes. The gap to baseline (1 point, bias) and the train-validation gap (1 point, variance) are both small and equal, so there is no dominant problem. The bigger question is whether 3% is already good enough for the business. If it is, stop.
+</details>

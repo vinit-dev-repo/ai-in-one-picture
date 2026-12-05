@@ -1,0 +1,593 @@
+#%% md
+# Artificial Intelligence in One Picture
+## The wider field: search, games, knowledge, learning from reward, and using AI responsibly
+
+**The story.** A college campus buys a small delivery robot, **Dabba**, to carry lunch boxes between buildings. Professor Iyer asks you to make it clever. Machine learning is only one of the tools you will need. This sheet covers the rest of artificial intelligence, the ideas that came before deep learning and still sit underneath planners, game players, schedulers and today's agents.
+
+Each idea is built the same way: **in plain words**, **by hand**, **the formula**, **the plan**, then **code**.
+
+### Professor Iyer's requests (the map of this sheet)
+
+| # | The professor asks | Idea you need |
+|---|---|---|
+| 1 | "What counts as AI, and where does ML fit?" | The map of the field |
+| 2 | "Get from the canteen to the library." | Search: BFS, DFS, uniform-cost, A* |
+| 3 | "A second robot is competing for the same lift." | Adversarial search: minimax and alpha-beta |
+| 4 | "Schedule six deliveries without clashes." | Constraint satisfaction |
+| 5 | "It should know that a low battery means go and charge." | Knowledge and logical rules |
+| 6 | "Nobody can write a rule for every corridor." | Reinforcement learning: Q-learning |
+| 7 | "Find a good route order when there are too many to try." | Evolutionary and local search |
+| 8 | "Is it fair, safe and accountable?" | Responsible AI |
+
+#%% code
+# Setup: run this cell first.
+import heapq, warnings
+from collections import deque
+import numpy as np
+import matplotlib.pyplot as plt
+
+warnings.filterwarnings("ignore")
+rng = np.random.default_rng(42)
+np.set_printoptions(precision=2, suppress=True)
+
+BLUE, ORANGE, AQUA, YELLOW = "#338ced", "#e76624", "#00a888", "#d28e05"
+GROUND, INK, MUTED, RULE = "#262626", "#ffffff", "#9e9e9e", "#434343"
+plt.rcParams.update({
+    "figure.figsize": (6.4, 3.6), "figure.dpi": 110,
+    "figure.facecolor": GROUND, "axes.facecolor": GROUND, "savefig.facecolor": GROUND,
+    "text.color": INK, "legend.labelcolor": "#efefef",
+    "axes.spines.top": False, "axes.spines.right": False,
+    "axes.edgecolor": MUTED, "axes.labelcolor": MUTED, "axes.titlecolor": INK,
+    "axes.titlesize": 11, "axes.titleweight": "bold", "axes.titlelocation": "left",
+    "xtick.color": MUTED, "ytick.color": MUTED,
+    "axes.grid": True, "axes.axisbelow": True, "grid.color": RULE, "grid.linewidth": 0.6,
+    "lines.linewidth": 1.8, "legend.frameon": False,
+})
+
+# The campus: 0 = open path, 1 = building (blocked). Start at the canteen, goal at the library.
+campus = np.array([
+    [0, 0, 0, 0, 1, 0, 0, 0, 0, 0],
+    [0, 1, 1, 0, 1, 0, 1, 1, 1, 0],
+    [0, 1, 0, 0, 0, 0, 0, 0, 1, 0],
+    [0, 1, 0, 1, 1, 1, 1, 0, 1, 0],
+    [0, 0, 0, 1, 0, 0, 0, 0, 0, 0],
+    [1, 1, 0, 1, 0, 1, 1, 1, 1, 0],
+    [0, 0, 0, 0, 0, 0, 0, 0, 1, 0],
+])
+START, GOAL = (0, 0), (6, 9)
+print("campus grid:", campus.shape, "| open cells:", int((campus == 0).sum()))
+
+#%% md
+---
+# 1. The map of the field
+
+> **Professor:** "What counts as AI, and where does ML fit?"
+
+**In plain words.** **Artificial intelligence** is the broad goal: machines that do things we would call intelligent if a person did them. Within it:
+
+- **Machine learning** is the approach of learning behaviour from examples instead of hand-written rules.
+- **Deep learning** is machine learning with many-layered neural networks.
+- **Generative AI** is deep learning that produces new text, images, audio or code.
+
+Not all AI is machine learning. A route planner, a chess engine and a timetable solver can be fully intelligent-seeming with no learning at all.
+
+#%% fig map
+#%% md
+| Branch | Question it answers | Covered in |
+|---|---|---|
+| **Search and planning** | what sequence of steps reaches the goal? | sections 2 to 4 |
+| **Knowledge and reasoning** | what follows from what I know? | section 5 |
+| **Machine learning** | what pattern is in these examples? | `03-machine-learning` |
+| **Deep learning** | the same, for images, sound and language | `04` to `06` |
+| **Reinforcement learning** | what should I do to earn the most reward over time? | section 6, and `03` |
+| **Generative AI** | what new content fits this request? | `07-generative-ai-llms-rag-agents` |
+| **Robotics and perception** | how do I sense and act in the physical world? | `05-computer-vision` |
+
+**An agent** is anything that senses its surroundings and acts on them towards a goal. The words used throughout AI:
+
+| Word | Meaning | For Dabba |
+|---|---|---|
+| **State** | the situation right now | where it is, battery level |
+| **Action** | something it can do | move north, south, east, west |
+| **Goal** | the state it wants to reach | at the library |
+| **Cost / reward** | what an action costs or earns | one unit of time per step |
+| **Environment** | everything outside the agent | the campus |
+
+| Term you will hear | Meaning |
+|---|---|
+| **Narrow AI** | good at one kind of task; everything built so far |
+| **General AI (AGI)** | able to do any intellectual task a person can; a goal, with no agreed definition or test |
+| **Symbolic AI** | knowledge written as explicit symbols and rules |
+| **Neuro-symbolic AI** | neural networks combined with explicit reasoning or tools, as in an LLM that calls a calculator or a planner |
+
+---
+# 2. Search: finding a path
+
+> **Professor:** "Get from the canteen to the library."
+
+**In plain words.** Many problems are "find a sequence of steps from here to the goal". **Search** explores the possibilities in an organised way. Keep a list of places discovered but not yet explored, the **frontier**. Repeatedly take one place off the frontier, check whether it is the goal, and add its unexplored neighbours. The only difference between the famous algorithms is **which place they take next**.
+
+| Algorithm | Takes next | Finds the shortest path? | In plain words |
+|---|---|---|---|
+| **Breadth-first (BFS)** | the place discovered earliest | yes, when every step costs the same | ripples spreading from the start |
+| **Depth-first (DFS)** | the place discovered latest | no | follow one corridor to its end before trying another |
+| **Uniform-cost (Dijkstra)** | the place with the lowest cost so far, $g$ | yes | BFS for steps of unequal cost |
+| **Greedy best-first** | the place that *looks* closest to the goal, $h$ | no | head straight for the goal and hope |
+| **A\*** | the place with the lowest $g + h$ | yes, if $h$ never overestimates | cost so far plus a sensible guess of what is left |
+
+**By hand.** Two places on the frontier:
+
+- X: 3 steps taken so far, about 4 to go. $f = 3 + 4 = 7$.
+- Y: 5 steps taken so far, about 1 to go. $f = 5 + 1 = 6$.
+
+A\* explores **Y** first: it has cost more already, but the total trip through it looks shorter.
+
+**The formula.**
+
+$$f(n) = g(n) + h(n)$$
+
+$g(n)$ is the real cost from the start to $n$. $h(n)$ is the **heuristic**: an estimate of the cost from $n$ to the goal. On a grid, the usual heuristic is the **Manhattan distance**: steps across plus steps down, ignoring walls.
+
+A heuristic is **admissible** if it never overestimates. Walls can only make the real trip longer than the Manhattan distance, so it is admissible, and A\* with it is guaranteed to find a shortest path.
+
+#%% fig search
+#%% md
+> **Named mistake: The Optimistic-Looking Pessimist.** If the heuristic *over*estimates, A\* may reject the true best route because it looks too expensive, and return a longer one. A heuristic may be vague, but it must never claim the goal is further than it is.
+
+#%% plan Search the campus two ways and compare the effort
+1. List a cell's neighbours: up, down, left, right, staying on the grid and off buildings.
+2. BFS: explore cells in the order they were discovered, remembering where each was reached from.
+3. A\*: always explore the cell with the lowest (steps so far + Manhattan distance to the goal).
+4. Walk back from the goal through the "reached from" notes to recover the path.
+5. Compare: the path lengths should match, and A\* should have explored fewer cells.
+6. Draw the campus, the cells each method explored, and the path.
+
+#%% code
+def neighbours(cell):
+    r, c = cell
+    for dr, dc in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+        nr, nc = r + dr, c + dc
+        if 0 <= nr < campus.shape[0] and 0 <= nc < campus.shape[1] and campus[nr, nc] == 0:
+            yield (nr, nc)
+
+def path_to(came_from, cell):
+    path = [cell]
+    while came_from[cell] is not None:
+        cell = came_from[cell]; path.append(cell)
+    return path[::-1]
+
+def bfs(start, goal):
+    frontier, came_from = deque([start]), {start: None}
+    while frontier:
+        cell = frontier.popleft()                              # earliest discovered first
+        if cell == goal:
+            return path_to(came_from, cell), set(came_from)
+        for n in neighbours(cell):
+            if n not in came_from:
+                came_from[n] = cell; frontier.append(n)
+
+def a_star(start, goal):
+    h = lambda cell: abs(cell[0] - goal[0]) + abs(cell[1] - goal[1])      # Manhattan distance
+    frontier, came_from, g, explored = [(h(start), 0, start)], {start: None}, {start: 0}, set()
+    while frontier:
+        _, cost, cell = heapq.heappop(frontier)                 # lowest g + h first
+        explored.add(cell)
+        if cell == goal:
+            return path_to(came_from, cell), explored
+        for n in neighbours(cell):
+            if n not in g or cost + 1 < g[n]:
+                g[n], came_from[n] = cost + 1, cell
+                heapq.heappush(frontier, (cost + 1 + h(n), cost + 1, n))
+
+bfs_path, bfs_seen = bfs(START, GOAL)
+star_path, star_seen = a_star(START, GOAL)
+print(f"BFS: path of {len(bfs_path) - 1} steps, {len(bfs_seen)} cells touched")
+print(f"A* : path of {len(star_path) - 1} steps, {len(star_seen)} cells explored")
+assert len(bfs_path) == len(star_path)
+
+fig, axes = plt.subplots(1, 2, figsize=(9.6, 3.4))
+for ax, seen, path, title in [(axes[0], bfs_seen, bfs_path, "BFS: explores in every direction"), (axes[1], star_seen, star_path, "A*: pulled towards the goal")]:
+    ax.imshow(campus, cmap="gray_r", vmin=-0.4, vmax=1.6)
+    ax.scatter([c for _, c in seen], [r for r, _ in seen], s=40, color=BLUE, alpha=0.45, label="explored")
+    ax.plot([c for _, c in path], [r for r, _ in path], color=ORANGE, label="path")
+    ax.scatter([START[1], GOAL[1]], [START[0], GOAL[0]], s=70, color=YELLOW, zorder=3)
+    ax.set_title(title); ax.set_xticks([]); ax.set_yticks([]); ax.grid(False)
+axes[0].legend(loc="lower left", fontsize=8); plt.tight_layout(); plt.show()
+
+#%% md
+---
+# 3. When someone is playing against you
+
+> **Professor:** "A second robot is competing for the same lift."
+
+**In plain words.** In a game the outcome depends on the other player's moves too. **Minimax** assumes the opponent will always choose what is worst for you. You (MAX) pick the move whose *worst case* is the best available.
+
+**By hand.** You choose Left or Right, then the opponent chooses, then the game ends with a score for you.
+
+- Left leads to outcomes 3 or 5. The opponent will pick the smaller: **3**.
+- Right leads to outcomes 2 or 9. The opponent will pick **2**.
+
+You choose **Left**, guaranteeing 3. The tempting 9 on the right was never really on offer.
+
+**Alpha-beta pruning.** After Left is known to guarantee 3, look at Right. Its first outcome is 2. The opponent can already hold you to 2 or less there, which is worse than 3, so there is no need to look at the 9 at all. Skipping branches that cannot change the decision is **pruning**. It gives the same answer as minimax and, with good move ordering, lets you look about twice as deep in the same time.
+
+$$\text{minimax}(s) = \begin{cases} \text{score}(s) & \text{if the game is over} \\ \max_a \text{minimax}(\text{result}(s, a)) & \text{your turn} \\ \min_a \text{minimax}(\text{result}(s, a)) & \text{opponent's turn} \end{cases}$$
+
+Real games are too large to search to the end, so programs search a few moves deep and then *estimate* the position with an **evaluation function**. Modern game players such as AlphaZero learn that evaluation with a neural network and choose which branches to explore with **Monte Carlo tree search**.
+
+#%% fig minimax
+#%% plan Minimax, then the same with pruning
+1. Write the game tree as nested lists: a number is a final score, a list is a choice point.
+2. Minimax: at your turn take the largest child value; at the opponent's turn take the smallest.
+3. Alpha-beta: carry the best score each side can already guarantee, and stop looking at a branch once it cannot matter.
+4. Count how many final scores each method had to look at.
+
+#%% code
+tree = [[3, 5], [2, 9]]                 # your move, then the opponent's, then a score
+
+def minimax(node, my_turn, counter):
+    if not isinstance(node, list):
+        counter[0] += 1
+        return node
+    values = [minimax(child, not my_turn, counter) for child in node]
+    return max(values) if my_turn else min(values)
+
+def alphabeta(node, my_turn, counter, alpha=-np.inf, beta=np.inf):
+    if not isinstance(node, list):
+        counter[0] += 1
+        return node
+    best = -np.inf if my_turn else np.inf
+    for child in node:
+        value = alphabeta(child, not my_turn, counter, alpha, beta)
+        if my_turn:
+            best = max(best, value); alpha = max(alpha, best)
+        else:
+            best = min(best, value); beta = min(beta, best)
+        if beta <= alpha:               # this branch cannot change the decision
+            break
+    return best
+
+seen_a, seen_b = [0], [0]
+print("minimax value:", minimax(tree, True, seen_a), "| leaves looked at:", seen_a[0])
+print("alpha-beta   :", alphabeta(tree, True, seen_b), "| leaves looked at:", seen_b[0], " (the 9 was skipped)")
+
+#%% md
+---
+# 4. Constraint satisfaction
+
+> **Professor:** "Schedule six deliveries without clashes."
+
+**In plain words.** Some problems are not about a path but about an **assignment**: give every variable a value so that no rule is broken. Timetables, seating plans, Sudoku and rosters are all of this kind.
+
+| Part | Meaning | Here |
+|---|---|---|
+| **Variables** | the things to decide | the time slot of each delivery |
+| **Domains** | the values each may take | slots 1, 2, 3 |
+| **Constraints** | rules that combinations must obey | deliveries that share a robot or a lift cannot share a slot |
+
+**Backtracking search.** Assign one variable at a time. As soon as a rule is broken, undo the last choice and try the next value. Two habits make it fast:
+
+- Choose next the variable with the **fewest options left**.
+- After each assignment, strike out values of neighbouring variables that are now impossible (**forward checking**).
+
+**By hand.** Deliveries A, B, C each clash with the other two, and there are 3 slots. A takes slot 1. B cannot take 1, so takes 2. C cannot take 1 or 2, so takes 3. Done. With only 2 slots, C would have no option: no schedule exists.
+
+#%% plan Schedule six deliveries in three slots
+1. List which pairs of deliveries clash.
+2. Go through the deliveries in order. For each, try slot 1, then 2, then 3.
+3. A slot is allowed if no clashing delivery already has it.
+4. If no slot works, go back and change the previous delivery's slot.
+5. Stop when every delivery has a slot.
+
+#%% code
+clashes = {("A", "B"), ("A", "C"), ("B", "C"), ("B", "D"), ("C", "E"), ("D", "E"), ("E", "F")}
+conflict = lambda x, y: (x, y) in clashes or (y, x) in clashes
+deliveries, slots = list("ABCDEF"), [1, 2, 3]
+
+def schedule(assigned=None):
+    assigned = assigned or {}
+    if len(assigned) == len(deliveries):
+        return assigned
+    current = deliveries[len(assigned)]
+    for slot in slots:
+        if all(not (conflict(current, other) and s == slot) for other, s in assigned.items()):
+            result = schedule({**assigned, current: slot})       # try it, and carry on
+            if result:
+                return result
+    return None                                                   # nothing fits: the caller must back up
+
+plan = schedule()
+print("schedule:", plan)
+assert all(plan[x] != plan[y] for x, y in clashes)
+
+#%% md
+---
+# 5. Knowledge and rules
+
+> **Professor:** "It should know that a low battery means go and charge."
+
+**In plain words.** Some knowledge is best simply written down. A **knowledge base** holds **facts** ("the battery is low") and **rules** ("if the battery is low, then it must charge"). An **inference engine** applies the rules to the facts to work out new facts. Systems built this way are called **expert systems**, and they were the main form of AI before machine learning took over.
+
+**By hand.** Facts: battery is low; robot is at the dock.
+
+- Rule 1: battery low → must charge. Fires: now we know *must charge*.
+- Rule 2: must charge and at dock → charging. Both parts are now known. Fires: *charging*.
+- Rule 3: charging → not available for delivery. Fires.
+
+Three new facts from two, by applying rules until nothing more follows. This is **forward chaining**.
+
+| Approach | Strength | Weakness |
+|---|---|---|
+| **Rules and logic** | exact, explainable, easy to audit; no data needed | someone must write every rule; brittle with messy inputs |
+| **Machine learning** | copes with messy inputs; learns what nobody can articulate | needs data; harder to explain; can be confidently wrong |
+| **Both together** | a learned model proposes, rules check and constrain | more parts to maintain |
+
+**Knowledge graphs** store facts as (thing, relation, thing) triples, such as (Library, is next to, Canteen). They power search-engine fact boxes and, in GraphRAG, help language models answer questions that span many documents. **Bayesian networks** do the same job for uncertain knowledge, linking variables by probabilities instead of certain rules.
+
+#%% plan Apply rules until nothing new follows
+1. Write the starting facts as a set.
+2. Write each rule as a pair: the facts it needs, and the fact it adds.
+3. Loop over the rules. If a rule's needs are all known and its result is new, add the result.
+4. Repeat until a full pass adds nothing.
+
+#%% code
+facts = {"battery low", "at dock"}
+rules = [({"battery low"}, "must charge"),
+         ({"must charge", "at dock"}, "charging"),
+         ({"charging"}, "not available"),
+         ({"must charge", "carrying lunch"}, "alert a person")]        # will not fire: not carrying lunch
+
+changed = True
+while changed:
+    changed = False
+    for needs, adds in rules:
+        if needs <= facts and adds not in facts:          # every needed fact is known, and the result is new
+            facts.add(adds); changed = True
+            print(f"  {sorted(needs)} -> {adds}")
+print("known facts:", sorted(facts))
+
+#%% md
+---
+# 6. Learning from reward
+
+> **Professor:** "Nobody can write a rule for every corridor."
+
+**In plain words.** In section 2 Dabba was handed a map. Now it has none. It must learn where to go by trying moves and noticing what pays off: a small penalty for every step, a big reward on reaching the library. This is **reinforcement learning**, and the method here is **Q-learning**.
+
+Dabba keeps a table $Q$ with one number for every (cell, move) pair: "how good is it, in the long run, to make this move from this cell?" Every time it makes a move, it nudges that number towards what it just experienced.
+
+**By hand.** Current estimate $Q = 0$. Dabba moves, pays 1 for the step ($r = -1$), and lands in a cell whose best move is currently valued at 10. With discount $\gamma = 0.9$ and learning rate $\alpha = 0.5$:
+
+- What that move now looks worth: $-1 + 0.9 \times 10 = 8$.
+- The surprise: $8 - 0 = 8$.
+- Move the estimate half-way: $Q \leftarrow 0 + 0.5 \times 8 = $ **4**.
+
+**The formula.**
+
+$$Q(s, a) \leftarrow Q(s, a) + \alpha\left[\,r + \gamma \max_{a'} Q(s', a') - Q(s, a)\right]$$
+
+The term in brackets is the **temporal-difference error**: the gap between what was expected and what happened.
+
+**Explore or exploit?** If Dabba always takes the move it currently thinks best, it never discovers better ones. With **ε-greedy**, it takes a random move a small share ε of the time, starting high and shrinking as it learns.
+
+`03-machine-learning` section 14 covers the same Bellman equation with a known model. Here the robot learns the values **from experience alone**.
+
+#%% fig qlearn
+#%% md
+> **Named mistake: Rewarding the Wrong Thing.** An agent maximises exactly the reward you wrote, not the one you meant. Reward "distance travelled" and it will drive in circles. Reward only the final goal and it may take millions of tries to stumble on it. Designing the reward is the hard part of reinforcement learning.
+
+#%% plan Let the robot learn the campus by trial and error
+1. Check the hand update.
+2. Make a table of zeros: one value for every cell and every move.
+3. Run many trips from the canteen. At each step: mostly take the best-known move, sometimes a random one.
+4. Moving into a building or off the map leaves the robot where it is. Every step costs 1; reaching the library earns 20.
+5. After each step, nudge the table with the update rule.
+6. Finally, follow the best-known moves from the canteen and compare the route's length with the shortest path from section 2.
+
+#%% code
+print("hand update:", 0 + 0.5 * (-1 + 0.9 * 10 - 0))
+
+MOVES = [(-1, 0), (1, 0), (0, -1), (0, 1)]
+Q = np.zeros(campus.shape + (4,))
+alpha, gamma = 0.5, 0.95
+r = np.random.default_rng(0)
+
+def step(cell, move):
+    nr, nc = cell[0] + MOVES[move][0], cell[1] + MOVES[move][1]
+    if not (0 <= nr < campus.shape[0] and 0 <= nc < campus.shape[1]) or campus[nr, nc] == 1:
+        nr, nc = cell                                    # bumped into a wall: stay put
+    return (nr, nc), (20.0 if (nr, nc) == GOAL else -1.0)
+
+steps_per_trip = []
+for trip in range(600):
+    cell, epsilon, n = START, max(0.05, 1.0 - trip / 300), 0     # explore a lot early, little later
+    while cell != GOAL and n < 400:
+        move = int(r.integers(4)) if r.random() < epsilon else int(Q[cell].argmax())
+        nxt, reward = step(cell, move)
+        target = reward + (0 if nxt == GOAL else gamma * Q[nxt].max())
+        Q[cell][move] += alpha * (target - Q[cell][move])        # the update rule
+        cell, n = nxt, n + 1
+    steps_per_trip.append(n)
+
+cell, route = START, [START]
+while cell != GOAL and len(route) < 60:
+    cell, _ = step(cell, int(Q[cell].argmax())); route.append(cell)
+print(f"learned route: {len(route) - 1} steps | shortest possible: {len(bfs_path) - 1}")
+
+fig, ax = plt.subplots()
+ax.plot(np.convolve(steps_per_trip, np.ones(20) / 20, mode="valid"), color=BLUE)
+ax.set(title="Steps needed per trip, as the robot learns", xlabel="trip", ylabel="steps (20-trip average)")
+plt.show()
+
+#%% md
+---
+# 7. Too many options to try
+
+> **Professor:** "Find a good route order when there are too many to try."
+
+**In plain words.** Visiting 8 buildings in the best order means comparing 8! = 40,320 orders; 20 buildings means more orders than could ever be checked. When exhaustive search is impossible, settle for a *very good* answer found by improving candidate solutions step by step. These are **local search** and **metaheuristic** methods.
+
+| Method | Idea | In plain words |
+|---|---|---|
+| **Hill climbing** | make the small change that helps most; stop when none helps | walk uphill until you stand on a peak, which may only be a foothill |
+| **Simulated annealing** | sometimes accept a worse change, less often as time goes on | shake the tray early so the ball can leave a shallow dip |
+| **Genetic algorithm** | keep a population; combine the good ones; mutate a little | breed solutions |
+| **Particle swarm, ant colony** | many simple searchers share what they find | a flock homing in on food |
+
+**A genetic algorithm, step by step**
+
+1. Start with a **population** of random solutions.
+2. Score each one with a **fitness** function.
+3. **Select** the better ones to be parents.
+4. **Cross over**: build children from parts of two parents.
+5. **Mutate**: make a small random change now and then.
+6. Repeat for many generations.
+
+Gradient descent, used throughout the earlier sheets, is hill climbing with a compass: the gradient says which way is uphill. These methods are for when there is no gradient to follow.
+
+#%% plan Breed a short delivery round
+1. Place 9 buildings on a map. A solution is an order in which to visit them.
+2. Fitness: the total length of the round trip. Shorter is better.
+3. Start with 60 random orders.
+4. Each generation: keep the best 20 as parents. Make children by copying a slice from one parent and filling the rest in the other parent's order.
+5. Occasionally swap two stops in a child.
+6. After 120 generations, compare the best order with the true best, found by checking every order.
+
+#%% code
+from itertools import permutations
+places = rng.uniform(0, 10, (9, 2))
+dist = np.linalg.norm(places[:, None] - places[None, :], axis=2)
+length = lambda order: sum(dist[order[i], order[(i + 1) % len(order)]] for i in range(len(order)))
+
+def child_of(a, b, r):
+    i, j = sorted(r.choice(len(a), 2, replace=False))
+    middle = list(a[i:j])                                    # a slice from parent a
+    rest = [p for p in b if p not in middle]                 # the others, in parent b's order
+    kid = rest[:i] + middle + rest[i:]
+    if r.random() < 0.3:                                     # mutation: swap two stops
+        x, y = r.choice(len(kid), 2, replace=False); kid[x], kid[y] = kid[y], kid[x]
+    return kid
+
+r = np.random.default_rng(1)
+population = [list(r.permutation(9)) for _ in range(60)]
+best_per_generation = []
+for generation in range(120):
+    population.sort(key=length)
+    best_per_generation.append(length(population[0]))
+    parents = population[:20]
+    population = parents + [child_of(parents[r.integers(20)], parents[r.integers(20)], r) for _ in range(40)]
+
+true_best = min(length([0] + list(p)) for p in permutations(range(1, 9)))      # 40,320 orders, checked exhaustively
+print(f"random start: {best_per_generation[0]:.1f} | after 120 generations: {best_per_generation[-1]:.1f} | true best: {true_best:.1f}")
+
+#%% md
+---
+# 8. Responsible AI
+
+> **Professor:** "Is it fair, safe and accountable?"
+
+**In plain words.** A system that makes or shapes decisions about people can do harm at scale, quietly, and with an air of objectivity it has not earned. Responsible AI is the practice of asking, before and after launch, who could be hurt and how you would know.
+
+| Concern | The question to ask | Practical step |
+|---|---|---|
+| **Fairness and bias** | does it work equally well for different groups? | measure performance and outcomes per group, not only on average |
+| **Transparency** | can affected people learn that AI was involved and why it decided as it did? | disclose; prefer explainable models where stakes are high |
+| **Privacy** | what personal data went in, and where can it come out? | collect less; restrict access; check for memorised data |
+| **Safety and robustness** | what happens with unusual, hostile or out-of-date inputs? | test the edges; add limits and fallbacks |
+| **Accountability** | who answers for a wrong decision? | a named owner, logs, and a route to appeal to a person |
+| **Human oversight** | can a person step in? | keep people in the loop for decisions that matter |
+| **Misuse** | could it be turned to fraud, surveillance or deception? | decide what you will not build |
+| **Environmental and labour cost** | what did training and labelling cost, and who bore it? | right-size the model; pay labellers fairly |
+
+**Fairness, by hand.** A model approves loans. It approves 60 of 100 applicants from group A and 30 of 100 from group B. The **selection rates** are 0.60 and 0.30. Their ratio is 0.30 / 0.60 = **0.5**. A common rule of thumb flags a ratio below 0.8 for investigation. This one needs looking into.
+
+A gap is a signal to investigate, not proof of wrongdoing; the groups may differ in relevant ways. But "the model never saw the group label" is no defence: other inputs, such as postcode, can stand in for it.
+
+**Where bias comes from**
+
+| Source | Example |
+|---|---|
+| **Historical data** | past hiring favoured one group, so a model trained on it does too |
+| **Unrepresentative data** | a face model trained mostly on lighter skin works worse on darker skin |
+| **Proxy features** | postcode standing in for income or ethnicity |
+| **The target itself** | predicting "arrests" when you meant "crime" |
+| **Feedback loops** | more patrols where the model predicts crime, so more recorded crime there |
+
+**Rules are arriving.** Many jurisdictions now regulate AI by risk: light duties for low-risk uses, strict ones (documentation, testing, human oversight) for uses such as hiring, credit, medicine and policing, and outright bans for a few. Check what applies where you operate.
+
+> **Named mistake: The Average That Hides.** 95% accuracy overall can be 99% for one group and 70% for another. An average says nothing about who bears the errors. Always break the numbers down.
+
+#%% plan Check a model's outcomes by group
+1. Simulate decisions for two groups with the approval counts from the hand example.
+2. Compute each group's selection rate and the ratio between them.
+3. Flag it if the ratio is below 0.8.
+4. Then split accuracy by group, to show how an average can hide a gap.
+
+#%% code
+approved = {"A": 60, "B": 30}; applicants = {"A": 100, "B": 100}
+rates = {g: approved[g] / applicants[g] for g in approved}
+ratio = min(rates.values()) / max(rates.values())
+print("selection rates:", rates, "| ratio:", ratio, "->", "investigate" if ratio < 0.8 else "within the rule of thumb")
+
+correct = {"A": 890, "B": 70}; total = {"A": 900, "B": 100}       # group B is small and badly served
+overall = sum(correct.values()) / sum(total.values())
+print(f"overall accuracy: {overall:.1%} | group A: {correct['A'] / total['A']:.1%} | group B: {correct['B'] / total['B']:.1%}")
+
+#%% md
+---
+# 9. Quick reference
+
+## Every idea in one table
+
+| Idea | Formula or rule | Picture it as |
+|---|---|---|
+| BFS | explore earliest-discovered first | ripples from the start |
+| A\* | lowest $f = g + h$ first | cost so far plus a guess of what is left |
+| Admissible heuristic | $h$ never overestimates | an honest optimist |
+| Minimax | max on your turn, min on theirs | plan for the opponent's best reply |
+| Alpha-beta | skip branches that cannot change the choice | stop reading a bad offer |
+| Backtracking | assign, check, undo on conflict | filling a timetable in pencil |
+| Forward chaining | apply rules until nothing new follows | dominoes of deduction |
+| Q-learning | $Q \leftarrow Q + \alpha[r + \gamma\max Q' - Q]$ | adjust expectations by the size of the surprise |
+| ε-greedy | random move with probability ε | mostly the favourite, sometimes something new |
+| Genetic algorithm | select, cross over, mutate | breeding better solutions |
+| Selection-rate ratio | lower rate ÷ higher rate | are outcomes lopsided between groups? |
+
+## Which tool for which problem?
+
+| The problem is | Use |
+|---|---|
+| a route or a sequence of steps, with a known map | A\* |
+| a two-player game | minimax with alpha-beta; tree search with a learned evaluator at scale |
+| assigning values under rules | constraint satisfaction |
+| fixed policy or regulation that must be auditable | explicit rules |
+| a pattern in examples | machine learning |
+| a sequence of decisions with delayed reward and no map | reinforcement learning |
+| a huge space with no gradient | simulated annealing or a genetic algorithm |
+| language, images, open-ended requests | foundation models, with tools |
+
+## The named mistakes
+
+| Mistake | One-line cure |
+|---|---|
+| The Optimistic-Looking Pessimist | a heuristic must never overestimate |
+| Rewarding the Wrong Thing | test what the agent actually does to earn its reward |
+| The Average That Hides | break every metric down by group |
+
+## Final mastery check
+
+**1. Conceptual.** A\* with a heuristic of $h = 0$ everywhere behaves like which other algorithm, and is it still guaranteed to find the shortest path?
+
+<details><summary>Answer</summary>
+
+It becomes uniform-cost search (Dijkstra's algorithm), and on a grid where every step costs the same it explores in the same order as BFS. Zero never overestimates, so it is admissible and the path found is still shortest. It just explores more cells, because it has no sense of direction.
+</details>
+
+**2. Coding.** Change the reward in section 6 so that every step costs 0 instead of 1. Predict what happens to the learned route, then try it.
+
+<details><summary>Answer</summary>
+
+With no cost per step, a long route and a short route earn almost the same (only the discount $\gamma$ separates them), so learning is slower and the route found may be longer. The step penalty is what tells the robot that time matters. This is "Rewarding the Wrong Thing" in miniature.
+</details>
+
+**This is the last sheet.** Start again from whichever one felt least comfortable, and try each "Check yourself" without scrolling up.

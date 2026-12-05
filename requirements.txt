@@ -1,0 +1,8 @@
+numpy
+pandas
+scipy
+matplotlib
+scikit-learn
+jupyterlab
+# optional: section 8 of sheet 03 uses it if present
+# xgboost

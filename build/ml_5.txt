@@ -1,0 +1,430 @@
+#%% md
+---
+# 12. Anomaly detection: spotting the odd one out
+
+> **Meera:** "Catch strange orders before we refund them."
+
+**In plain words.** Learn what *normal* looks like from thousands of ordinary orders. Then flag anything that would be very unlikely if it were normal. You need almost no examples of fraud to do this, which is the point: fraud is rare and keeps changing shape.
+
+**By hand.** Normal order values average ₹300 with a standard deviation of ₹50. A ₹500 order arrives.
+
+- It is (500 − 300) / 50 = **4 standard deviations** above average.
+- For a bell curve, about 99.7% of values fall within 3. This order is far outside. Flag it.
+
+#%% fig bell
+#%% md
+**The formula (Gaussian density).** For one feature with mean $\mu$ and variance $\sigma^2$:
+
+$$p(x) = \frac{1}{\sqrt{2\pi}\,\sigma}\exp\left(-\frac{(x-\mu)^2}{2\sigma^2}\right)$$
+
+With several features, multiply the densities: $p(\mathbf{x}) = p(x_1)\,p(x_2)\cdots p(x_n)$. Flag the order when $p(\mathbf{x}) < \varepsilon$.
+
+- $\mu$ and $\sigma$ come from the (mostly normal) training set.
+- The threshold $\varepsilon$ is tuned on a small validation set that includes a few known anomalies, using F1 because anomalies are rare (section 6).
+
+**Anomaly detection or ordinary classification?**
+
+| | Anomaly detection | Supervised classification |
+|---|---|---|
+| Positive examples available | Very few (0–20) | Plenty |
+| Future positives look like past ones? | Not necessarily: new kinds of fraud | Yes: spam mostly looks like earlier spam |
+| Typical uses | Fraud, faulty machines, intrusions | Spam, disease diagnosis, late orders |
+
+> **Named mistake: The Bent Bell.** The method assumes each feature is roughly bell-shaped. Order value is usually skewed, with a long tail of large orders. Plot a histogram first, and apply a transform such as `log(x + 1)` to straighten it.
+
+#%% plan Learn what normal looks like, flag the unlikely
+1. Write the bell-curve density: high near the average, tiny far away.
+2. Learn the average and spread of each feature from normal orders only.
+3. For each validation order, multiply the densities of its features into one number `p`.
+4. Try many thresholds and keep the one with the best F1 on the validation set.
+5. Compare with Isolation Forest, which needs no bell-curve assumption.
+
+#%% code
+def gaussian_density(x, mu, sigma):
+    return np.exp(-((x - mu) ** 2) / (2 * sigma ** 2)) / (np.sqrt(2 * np.pi) * sigma)
+
+print(f"density at Rs 300: {gaussian_density(300, 300, 50):.5f} | at Rs 500: {gaussian_density(500, 300, 50):.2e}")
+
+# Long way: two features (order value, number of items). Train on normal orders only.
+normal_train = np.column_stack([rng.normal(300, 50, 1000), rng.normal(3, 1, 1000)])
+val_normal = np.column_stack([rng.normal(300, 50, 200), rng.normal(3, 1, 200)])
+val_odd = np.array([[520, 3], [90, 9], [310, 9.5], [600, 1], [300, 7.5], [130, 2]], dtype=float)   # known bad orders
+X_val_anom = np.vstack([val_normal, val_odd])
+y_val_anom = np.array([0] * 200 + [1] * 6)
+
+mu, sigma = normal_train.mean(axis=0), normal_train.std(axis=0)
+p_val = gaussian_density(X_val_anom, mu, sigma).prod(axis=1)        # multiply the per-feature densities
+
+# Pick epsilon: try many thresholds, keep the one with the best F1 on validation.
+candidates = np.geomspace(p_val.min(), p_val.max(), 400)
+f1s = [f1_score(y_val_anom, p_val < eps) for eps in candidates]
+epsilon = candidates[int(np.argmax(f1s))]
+print(f"best epsilon {epsilon:.2e} | F1 {max(f1s):.2f} | flagged {int((p_val < epsilon).sum())} of {len(p_val)}")
+
+# Shortcut: Isolation Forest needs no bell-curve assumption. It flags points that are easy to separate from the rest.
+from sklearn.ensemble import IsolationForest
+iso = IsolationForest(contamination=0.03, random_state=0).fit(normal_train)
+print("isolation forest F1:", round(f1_score(y_val_anom, iso.predict(X_val_anom) == -1), 2))
+
+#%% md
+<details><summary><b>Check yourself:</b> Your anomaly detector misses a fraud pattern: tiny orders placed 40 times an hour. How do you fix it?</summary>
+
+Add a feature that makes this pattern look unusual, such as "orders in the last hour" or a ratio like orders-per-hour divided by order value. Anomaly detection can only flag what its features can see. This is error analysis applied to anomalies.
+</details>
+
+---
+# 13. Recommender systems
+
+> **Meera:** "Suggest dishes each person will like."
+
+**The story.** Asha rates spicy dishes 5 stars and sweet dishes 0. A new dish arrives that is "90% spicy, 10% sweet". **Will Asha like it?**
+
+**By hand.** Describe Asha by what she likes: $\mathbf{w} = [5, 0]$ (loves spicy, indifferent to sweet). Describe the dish by what it is: $\mathbf{x} = [0.9, 0.1]$.
+
+Predicted rating = 5 × 0.9 + 0 × 0.1 = **4.5 stars**. For a dessert $[0.1, 0.9]$ it is 5 × 0.1 + 0 × 0.9 = **0.5 stars**.
+
+It is the dot product again: taste matched against content.
+
+**The formula.** For user $j$ and item $i$:
+
+$$\hat{y}^{(i,j)} = \mathbf{w}^{(j)}\cdot\mathbf{x}^{(i)} + b^{(j)}$$
+
+#%% fig recommender
+#%% md
+## 13.1 Collaborative filtering
+
+**The catch.** Nobody has scored every dish as "90% spicy". **Collaborative filtering** learns the dish features $\mathbf{x}$ *and* the user tastes $\mathbf{w}$ together, from ratings alone. It works because many users rated overlapping dishes: people who agreed in the past tend to agree in future.
+
+$$J = \frac{1}{2}\sum_{(i,j)\,:\,\text{rated}}\left(\mathbf{w}^{(j)}\cdot\mathbf{x}^{(i)} + b^{(j)} - y^{(i,j)}\right)^2 + \frac{\lambda}{2}\sum_j\lVert\mathbf{w}^{(j)}\rVert^2 + \frac{\lambda}{2}\sum_i\lVert\mathbf{x}^{(i)}\rVert^2$$
+
+The sum runs only over ratings that exist. Gradient descent adjusts $\mathbf{w}$, $b$ and $\mathbf{x}$ at once. The learned item vectors are called **embeddings**.
+
+| Practical point | What to do |
+|---|---|
+| **New user with no ratings** | **Mean normalization**: subtract each dish's average rating before training and add it back when predicting. A new user is then predicted the average for every dish instead of 0 |
+| **Only clicks or purchases, no stars** | Treat it as binary: swap squared error for log loss and wrap the score in a sigmoid |
+| **"More like this"** | Find the items whose vectors are closest to this item's vector |
+
+#%% plan Learn tastes and dish features together
+1. Write the ratings table, leaving blanks where a user has not rated a dish.
+2. Subtract each dish's average rating, so we learn how far above or below average each person rates it.
+3. Give every user and every dish a small random vector to start with.
+4. Repeat: predict the rated cells, measure the error, nudge the user vectors and the dish vectors downhill.
+5. Add the averages back and read the predictions for the blank cells.
+6. Find the dish whose learned vector is closest to chilli paneer's.
+
+#%% code
+# Ratings: rows = 6 dishes, columns = 5 users. NaN = not rated yet.
+dishes = ["chilli paneer", "vindaloo", "pepper fry", "gulab jamun", "kheer", "brownie"]
+Y = np.array([[5, 5, 0, 0, 4],
+              [5, np.nan, 0, 1, np.nan],
+              [np.nan, 4, 1, 0, 5],
+              [0, 0, 5, 4, np.nan],
+              [0, 1, 5, np.nan, 0],
+              [1, 0, np.nan, 5, 0]], dtype=float)
+rated = ~np.isnan(Y)
+
+# Mean normalization: learn deviations from each dish's average rating.
+dish_mean = np.nanmean(Y, axis=1, keepdims=True)
+Y_centred = np.where(rated, Y - dish_mean, 0.0)
+
+# Long way: gradient descent on user tastes W, user biases b and dish features X_items, all together.
+n_features, lam, alpha = 2, 0.1, 0.05
+X_items = rng.normal(0, 0.5, (6, n_features))     # one vector per dish
+W = rng.normal(0, 0.5, (5, n_features))           # one vector per user
+b_user = np.zeros(5)
+for _ in range(3000):
+    error = (X_items @ W.T + b_user - Y_centred) * rated          # only rated cells count
+    X_items, W, b_user = (X_items - alpha * (error @ W + lam * X_items),
+                          W - alpha * (error.T @ X_items + lam * W),
+                          b_user - alpha * error.sum(axis=0))
+
+predicted = X_items @ W.T + b_user + dish_mean
+print(pd.DataFrame(predicted.round(1), index=dishes, columns=[f"user{j + 1}" for j in range(5)]))
+print("\nuser 1 never rated 'pepper fry'. Predicted:", predicted[2, 0].round(1), "(user 1 loves the other spicy dishes)")
+
+# "More like this": the dish whose learned vector is closest to chilli paneer's.
+distance = np.linalg.norm(X_items - X_items[0], axis=1)
+print("most similar to chilli paneer:", dishes[int(np.argsort(distance)[1])])
+
+#%% md
+## 13.2 Content-based filtering and large-scale systems
+
+| | Collaborative filtering | Content-based filtering |
+|---|---|---|
+| Uses | Ratings by other users | Features of the user (age, city, past cuisines) and of the item (cuisine, price, spice level) |
+| New item or new user ("cold start") | Struggles | Works from features |
+| Model | Learned vectors per user and item | Two neural networks, one for users and one for items, each producing a vector; the prediction is their dot product (a **two-tower** model) |
+
+**Recommending from millions of items** happens in two steps:
+
+1. **Retrieval.** Quickly gather a few hundred plausible candidates: items similar to recent orders, top items in the user's city, and so on. Fast and generous.
+2. **Ranking.** Score just those candidates with the accurate model and show the top few.
+
+Item vectors can be computed in advance and searched with a **vector index**, the same tool that powers retrieval for language models (see `07-generative-ai-llms-rag-agents`).
+
+**Think about what you optimise.** A system tuned only for clicks or time spent can end up promoting whatever is most addictive or most profitable to the company. Decide what "good for the user" means and measure that, and tell users plainly how recommendations are chosen.
+
+<details><summary><b>Check yourself:</b> A user's taste vector is [4, 1] with bias 0. A dish's feature vector is [0.5, 0.5]. Predicted rating?</summary>
+
+4 × 0.5 + 1 × 0.5 = 2.5 stars.
+</details>
+
+---
+# 14. Reinforcement learning
+
+> **Meera:** "Teach the rider app to pick good routes."
+
+**In plain words.** No one tells the program the right move. It tries actions, receives **rewards**, and learns which actions pay off in the long run. You specify *what* you want through the reward, and the algorithm works out *how*. Think of training a puppy with treats.
+
+| Word | Meaning | Rider example |
+|---|---|---|
+| **State** $s$ | The situation now | Which street the rider is on |
+| **Action** $a$ | A choice | Go left or go right |
+| **Reward** $R(s)$ | Score for being in a state | Tip collected at a drop-off |
+| **Discount** $\gamma$ | How much less a future reward is worth per step (0 to 1) | Impatience: a tip now beats a tip later |
+| **Return** | Total discounted reward from now on | $R_1 + \gamma R_2 + \gamma^2 R_3 + \dots$ |
+| **Policy** $\pi(s)$ | The rule choosing an action in each state | "On street 2, go left" |
+
+This setup, where the future depends only on the current state and action, is a **Markov decision process (MDP)**.
+
+#%% fig rl
+#%% md
+**The story.** A rider is on a street with five stops in a row. Stop 1 has a ₹45 pickup and stop 5 has a ₹50 pickup; reaching either ends the trip. Each move takes time, so $\gamma = 0.9$. **From stop 2, should the rider go left or right?**
+
+**By hand.**
+
+- Left: one move to stop 1. Return = 0 + 0.9 × 45 = **40.5**.
+- Right: three moves to stop 5. Return = 0 + 0.9 × 0 + 0.81 × 0 + 0.729 × 50 = **36.45**.
+
+Go left: the bigger prize is too far away. From stop 3, right gives 0.81 × 50 = 40.5 and left gives 0.81 × 45 = 36.45, so go right.
+
+**The formula.** $Q(s,a)$ is the return if you start in state $s$, take action $a$ once, and behave optimally afterwards. The best action in any state is the one with the largest $Q$. The **Bellman equation** defines it step by step:
+
+$$Q(s,a) = \underbrace{R(s)}_{\text{reward now}} + \gamma\,\underbrace{\max_{a'}Q(s',a')}_{\text{best you can do from the next state}}$$
+
+$s'$ is the state you land in. In words: the value of a move is what you get now, plus the discounted value of the best follow-up.
+
+#%% plan Work out the best move at every stop
+1. Write down the reward at each stop.
+2. Start every Q-value at 0.
+3. For each stop and each direction: Q = reward here + 0.9 × the best Q at the stop you land on.
+4. Sweep over all stops 50 times, until the numbers stop changing.
+5. The policy at each stop is simply the direction with the larger Q.
+
+#%% code
+rewards = np.array([45.0, 0, 0, 0, 50.0])      # stops 1..5; the two ends finish the trip
+gamma, n_states = 0.9, 5
+LEFT, RIGHT = 0, 1
+
+# Long way: apply the Bellman equation repeatedly until the numbers stop changing.
+Q = np.zeros((n_states, 2))
+for _ in range(50):
+    for s in range(n_states):
+        if s in (0, n_states - 1):
+            Q[s] = rewards[s]                                   # trip over: you only get this stop's reward
+        else:
+            Q[s, LEFT] = rewards[s] + gamma * Q[s - 1].max()    # reward now + discounted best future
+            Q[s, RIGHT] = rewards[s] + gamma * Q[s + 1].max()
+
+print(pd.DataFrame(Q.round(2), index=[f"stop {s + 1}" for s in range(n_states)], columns=["Q(left)", "Q(right)"]))
+print("policy:", ["end", *["left" if Q[s, LEFT] > Q[s, RIGHT] else "right" for s in range(1, 4)], "end"])
+assert np.allclose(Q[1], [40.5, 36.45])        # stop 2 matches the hand calculation
+
+#%% md
+**Experiment.** Change `gamma` to `0.99` (a very patient rider). *Predict first:* does the choice at stop 2 change? Run it and explain the result using the word "discount".
+
+<details><summary>What you should see</summary>
+
+At stop 2 the rider now goes right. With $\gamma = 0.99$ the far ₹50 is barely discounted (0.99³ × 50 ≈ 48.5), so it beats the near ₹45 (0.99 × 45 ≈ 44.6). A higher discount factor means more patience.
+</details>
+
+## 14.1 From a five-stop street to the real world
+
+| Complication | What changes |
+|---|---|
+| **Random outcomes** (a road is sometimes blocked) | Maximise the **expected** return: average over what might happen |
+| **Continuous states** (position, speed, fuel as real numbers) | No table is big enough. Train a neural network to estimate $Q(s,a)$: a **deep Q-network (DQN)** |
+| **Explore or exploit?** | **ε-greedy**: with small probability ε take a random action to discover new options; otherwise take the best known one. Start ε high and lower it over time |
+| **Unstable training** | **Experience replay**: store past (state, action, reward, next state) steps and train on random mini-batches. **Soft updates**: nudge the target network a little each step instead of replacing it |
+
+Beyond Q-learning, **policy-gradient** methods (such as PPO) learn the policy directly and are the usual choice for robots and for continuous actions. The **Gymnasium** library provides standard practice environments.
+
+**Keep it in proportion.** Reinforcement learning is far easier in simulation than in the physical world, and it has far fewer everyday business uses than supervised learning. Reach for it when the problem really is a sequence of decisions with delayed reward.
+
+<details><summary><b>Check yourself:</b> Rewards over three steps are 0, 0, 100 and γ = 0.5. What is the return?</summary>
+
+0 + 0.5 × 0 + 0.25 × 100 = 25.
+</details>
+
+---
+# 15. Putting a model in front of customers
+
+> **Meera:** "Now put it in front of real customers."
+
+**The life of an ML project**
+
+1. **Scope** it: what decision will the prediction change?
+2. **Collect** data and define the labels.
+3. **Train**, diagnose, do error analysis; repeat.
+4. **Deploy**, then **monitor** and maintain. This step loops back to 2.
+
+The engineering around step 4 is called **MLOps**.
+
+#%% fig lifecycle
+#%% md
+| After launch, watch for | Meaning | Example |
+|---|---|---|
+| **Data drift** | The inputs change | A new suburb with much longer distances |
+| **Concept drift** | The link between inputs and answer changes | A new flyover makes the same distance faster |
+| **Silent failures** | Bad inputs produce confident nonsense | An app update starts sending distance in metres |
+
+**Explaining a model.** **Permutation importance** shuffles one column at a time and measures how much the score drops. A big drop means the model relied on that column.
+
+#%% plan Explain it, save it, set its threshold
+1. Train the final late-order model.
+2. Shuffle one input column at a time and measure how much the score drops.
+3. Draw the drops as bars: the longest bar is the input the model leans on most.
+4. Save the whole pipeline to a file, load it back, and check the predictions are identical.
+5. Let scikit-learn choose the decision threshold that gives the best F1.
+
+#%% code
+from sklearn.inspection import permutation_importance
+import joblib, os, tempfile
+
+final_model = make_pipeline(make_prep(), HistGradientBoostingClassifier(max_depth=3, random_state=0)).fit(X_train, yl_train)
+importance = permutation_importance(final_model, X_val, yl_val, n_repeats=20, random_state=0, scoring="average_precision")
+ranked = pd.Series(importance.importances_mean, index=X_val.columns).sort_values()
+
+fig, ax = plt.subplots(figsize=(6.4, 3))
+ax.barh(ranked.index, ranked.values, color=BLUE, height=0.6)
+ax.set(title="Which inputs does the late-order model rely on?", xlabel="drop in average precision when the column is shuffled")
+ax.grid(axis="y", visible=False); plt.show()
+
+# Save the whole pipeline (preparation + model) as one file, then load it back.
+path = os.path.join(tempfile.gettempdir(), "quickbite_late_model.joblib")
+joblib.dump(final_model, path)
+reloaded = joblib.load(path)                 # only load model files from sources you trust
+assert (reloaded.predict(X_val) == final_model.predict(X_val)).all()
+print("saved and reloaded:", os.path.basename(path))
+
+# Choose the decision threshold for the business goal instead of the default 0.5 (scikit-learn 1.5+).
+try:
+    from sklearn.model_selection import TunedThresholdClassifierCV
+    tuned = TunedThresholdClassifierCV(final_model, scoring="f1", cv=5).fit(X_trainval, yl_trainval)
+    print("threshold that maximises F1:", round(float(tuned.best_threshold_), 2))
+except ImportError:
+    print("TunedThresholdClassifierCV needs scikit-learn 1.5 or newer")
+
+#%% md
+**Before shipping, ask**
+
+- **Who could this harm?** Check performance separately for different groups of customers and areas, not only on average.
+- **What happens when it is wrong?** Give people a fallback and a way to appeal.
+- **Could it be misused?** Decide what you will not build.
+- **Is someone watching it?** Set up monitoring and an owner before launch.
+
+---
+# 16. What has changed since the classic courses
+
+The fundamentals above are stable. The tools around them have moved. Checked against scikit-learn 1.9.
+
+| Then | Now |
+|---|---|
+| One-hot encode everything, impute by hand | `HistGradientBoosting*`, XGBoost, LightGBM and CatBoost accept missing values and categorical columns directly |
+| NumPy arrays in, NumPy arrays out | `set_output(transform="pandas")` keeps column names through a pipeline; polars DataFrames are accepted as well |
+| High-cardinality categories were awkward | `TargetEncoder` replaces a category by a smoothed average of the target, with built-in protection against leakage |
+| Threshold fixed at 0.5 | `TunedThresholdClassifierCV` picks the threshold for your metric |
+| Hand-built features for text and images | Use **embeddings** from a pretrained model as features, then a simple classifier on top |
+| Train every model from scratch | **Foundation models** and transfer learning; for small tables, pretrained tabular models such as TabPFN are worth a try alongside boosted trees |
+| CPU only | Parts of scikit-learn accept GPU arrays through the experimental array API |
+| Classic ML or nothing | Large language models handle many text tasks with a prompt. Classic ML still wins on cost, speed and tabular data. See `07-generative-ai-llms-rag-agents` for LLMs, RAG and agents |
+
+#%% code
+# Column names survive the pipeline when you ask for pandas output.
+named = make_prep().set_output(transform="pandas")
+named.set_params(cat__sparse_output=False)          # pandas output needs a dense one-hot block
+print(named.fit_transform(X_train).head(3).round(2).to_string())
+
+#%% md
+---
+# 17. Quick reference
+
+## Which model first?
+
+| Your situation | Start with | Then try |
+|---|---|---|
+| Predict a number, table data | Ridge regression | Gradient-boosted trees |
+| Predict yes/no, table data | Logistic regression | Gradient-boosted trees |
+| Need rules a person can read | Shallow decision tree | — |
+| Text | Logistic regression on TF-IDF or on embeddings | Fine-tuned or prompted language model |
+| Images, audio | Pretrained neural network, fine-tuned | — |
+| Find groups | K-means on scaled features | DBSCAN, Gaussian mixture |
+| Rare, changing bad events | Gaussian density or Isolation Forest | Supervised model once labels accumulate |
+| Suggest items | Collaborative filtering | Two-tower model with retrieval and ranking |
+| Sequence of decisions with delayed reward | Q-learning in a simulator | DQN or policy-gradient methods |
+
+## Every idea in one table
+
+| Idea | Formula | Picture it as | Section |
+|---|---|---|---|
+| Linear regression | $f = \mathbf{w}\cdot\mathbf{x} + b$ | Per-km cost plus a starting time | 3 |
+| Squared error cost | $J = \frac{1}{2m}\sum (f-y)^2$ | Average squared miss | 3.1 |
+| Gradient descent | $w \leftarrow w - \alpha\,\partial J/\partial w$ | Walking downhill in fog | 3.2 |
+| Z-score scaling | $(x-\mu)/\sigma$ | Same ruler for every column | 2.2 |
+| Ridge penalty | $\frac{\lambda}{2m}\sum w_j^2$ | A tax on large weights | 4 |
+| Sigmoid | $1/(1+e^{-z})$ | Squashing a score into a probability | 5 |
+| Log loss | $-y\ln f-(1-y)\ln(1-f)$ | Heavy fine for confident mistakes | 5.1 |
+| Softmax | $e^{z_k}/\sum_j e^{z_j}$ | Sharing 100% between classes | 5.2 |
+| Precision / recall | $\frac{TP}{TP+FP}$ / $\frac{TP}{TP+FN}$ | Trustworthy alarms / few misses | 6 |
+| F1 | $2PR/(P+R)$ | Both must be good | 6 |
+| Entropy | $-p\log_2 p-(1-p)\log_2(1-p)$ | How mixed a group is | 8 |
+| Information gain | $H_{\text{parent}} - \sum w_k H_k$ | How much a question un-mixes | 8 |
+| K-means cost | $\frac{1}{m}\sum\lVert\mathbf{x}-\boldsymbol{\mu}_c\rVert^2$ | Average distance to your kiosk | 10 |
+| Gaussian density | $\frac{1}{\sqrt{2\pi}\sigma}e^{-(x-\mu)^2/2\sigma^2}$ | How ordinary a value is | 12 |
+| Rating prediction | $\mathbf{w}^{(j)}\cdot\mathbf{x}^{(i)}+b^{(j)}$ | Taste matched against content | 13 |
+| Bellman equation | $Q(s,a)=R(s)+\gamma\max_{a'}Q(s',a')$ | Reward now plus best future | 14 |
+
+## The named mistakes
+
+| Mistake | One-line cure |
+|---|---|
+| The Peeking Trap | Split first; fit preprocessing on training data only, inside a pipeline |
+| The Unscaled Race | Scale features before gradient descent, KNN, SVM, K-means, PCA |
+| The Wrong Ruler | Squared error for numbers, log loss for probabilities |
+| The 90% Mirage | With rare classes, report precision, recall and F1, and compare with a do-nothing model |
+| Collecting Data on Faith | Diagnose bias or variance before gathering more data |
+| Tuning on the Test Set | Tune on validation or cross-validation; open the test set once |
+| The Bottomless Tree | Limit depth or leaf size; prefer an ensemble |
+| The Unlucky Start | Run K-means from several starts |
+| The Bent Bell | Check histograms; transform skewed features before Gaussian anomaly detection |
+
+## Final mastery check
+
+**1. Conceptual.** A model predicting late orders has 99% training accuracy and 80% validation accuracy. Name the problem and give three things to try, in the order you would try them.
+
+<details><summary>Answer</summary>
+
+High variance (overfitting): the 19-point gap between training and validation is the signal. Try, in order of cost: (1) more regularization, meaning a larger $\lambda$ or a shallower tree; (2) fewer or simpler features; (3) more training data. Adding features or a bigger model would make it worse.
+</details>
+
+**2. Coding.** Using `X_trainval` and `yl_trainval`, compare a logistic regression pipeline and a gradient-boosting pipeline with 5-fold cross-validation, scored by F1. Report the mean score of each, then evaluate only the winner on the test set.
+
+<details><summary>Answer</summary>
+
+```python
+candidates = {
+    "logistic": make_pipeline(make_prep(), LogisticRegression(max_iter=1000)),
+    "boosting": make_pipeline(make_prep(), HistGradientBoostingClassifier(max_depth=3, random_state=0)),
+}
+means = {name: cross_val_score(model, X_trainval, yl_trainval, cv=5, scoring="f1").mean()
+         for name, model in candidates.items()}
+print(means)
+winner = candidates[max(means, key=means.get)].fit(X_trainval, yl_trainval)
+print("test F1:", f1_score(yl_test, winner.predict(X_test)))
+```
+
+The point of the exercise is the discipline: both models are compared on cross-validation, and the test set is used once, for the winner only.
+</details>
+
+**Where next:** `02-maths-for-data-science` for the linear algebra, calculus and probability underneath; `04-deep-learning` for neural networks in depth; `07-generative-ai-llms-rag-agents` for LLMs, RAG and agents.

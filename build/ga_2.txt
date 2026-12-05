@@ -1,0 +1,604 @@
+#%% md
+---
+# 5. Hallucination and grounding
+
+> **Seema:** "It made up a warranty policy!"
+
+**In plain words.** A model that has never seen GharTech's manual will still answer a question about GharTech's warranty, because producing a plausible-sounding answer is what it does. A fluent answer with no basis is called a **hallucination**.
+
+| Why it happens | Cure |
+|---|---|
+| The fact was never in its training data (your private policies) | put the facts in the prompt: **grounding** |
+| The fact changed after training ended (the **knowledge cutoff**) | retrieve current information at question time |
+| The question presumes something false | allow and instruct "I do not know" |
+| It is asked for precise figures, citations or quotes from memory | give it the source text and ask it to quote |
+
+**Grounding** means giving the model the source material in the prompt and telling it to answer only from that. The model stops being a know-it-all and becomes a careful reader. The rest of this sheet is about doing that well: finding the right material (sections 6 to 8) and letting the model fetch live facts itself (section 9).
+
+> **Named mistake: Trusting the Confident Tone.** A model sounds equally sure when it is right and when it is inventing. Confidence in the wording is not evidence. Ask for sources, and check that the sources say what the answer claims.
+
+---
+# 6. Embeddings and vector search
+
+> **Seema:** "Find the right page of the manual."
+
+**In plain words.** An **embedding model** turns a piece of text into a list of numbers, a vector, placed so that texts with similar *meaning* get similar vectors. "How long is the guarantee?" and "warranty period" share no words and still land close together. To search, embed the question and find the stored texts whose vectors point in the most similar direction.
+
+**By hand.** Three tiny vectors and a question $\mathbf{q} = [1, 1, 0]$. Similarity is the cosine of the angle: dot product divided by both lengths.
+
+| Text vector | Dot with q | Lengths | Cosine |
+|---|---|---|---|
+| $[1, 1, 0]$ | 2 | √2 × √2 | **1.00** |
+| $[1, 0, 1]$ | 1 | √2 × √2 | **0.50** |
+| $[0, 0, 1]$ | 0 | √2 × 1 | **0.00** |
+
+The first text is the best match.
+
+**The formula.**
+
+$$\text{similarity}(\mathbf{q}, \mathbf{d}) = \frac{\mathbf{q}\cdot\mathbf{d}}{\lVert\mathbf{q}\rVert\,\lVert\mathbf{d}\rVert}$$
+
+| Piece | What it is |
+|---|---|
+| **Embedding model** | a transformer trained so that related texts get nearby vectors; typically a few hundred to a few thousand numbers per text |
+| **Vector store / vector database** | stores the vectors with their texts and finds nearest neighbours quickly |
+| **Approximate nearest neighbour (ANN) index** | finds *almost* the closest vectors without comparing against every one; HNSW is the common method |
+| **Metadata** | extra fields stored with each text (product, date, language) for filtering |
+
+**The stand-in used below.** A real embedding model captures meaning. This notebook uses TF-IDF word-count vectors, which only match shared words. The search code around them is the same.
+
+> **Named mistake: Mixing Embedding Models.** Vectors from two different embedding models live in unrelated spaces. If you index the manual with one model and embed questions with another, every similarity is noise. Changing the model means re-embedding everything.
+
+#%% plan Build a small searchable manual
+1. Check the cosine arithmetic from the hand table.
+2. Write the policy manual as a list of short passages, each with an id.
+3. Turn every passage into a vector (the TF-IDF stand-in for an embedding model).
+4. To search: turn the question into a vector the same way, compute its cosine similarity to every passage, return the top few.
+
+#%% code
+cos = lambda a, b: float(a @ b / (np.linalg.norm(a) * np.linalg.norm(b) + 1e-12))
+q = np.array([1.0, 1, 0])
+print([round(cos(q, np.array(d, dtype=float)), 2) for d in ([1, 1, 0], [1, 0, 1], [0, 0, 1])])
+
+manual = [
+    {"id": "P1", "text": "Mixers and blenders carry a two-year warranty from the date of purchase."},
+    {"id": "P2", "text": "Refrigerators carry a one-year warranty on the unit and a ten-year warranty on the compressor."},
+    {"id": "P3", "text": "The warranty does not cover damage from voltage fluctuation, water or misuse."},
+    {"id": "P4", "text": "Unused products may be returned within 10 days of delivery for a full refund."},
+    {"id": "P5", "text": "Refunds are paid to the original payment method within 7 working days of pickup."},
+    {"id": "P6", "text": "Installation of air conditioners and water purifiers is free within city limits."},
+    {"id": "P7", "text": "A service engineer visit can be booked on the app or by calling the helpline."},
+    {"id": "P8", "text": "Engineer visits under warranty are free; outside warranty a visit fee of Rs 400 applies."},
+    {"id": "P9", "text": "To claim warranty, keep the invoice and the serial number on the product label."},
+    {"id": "P10", "text": "Extended warranty for two more years can be bought within 90 days of purchase."},
+]
+
+def tok(text):
+    """Lowercase words, with a crude plural-stripper so 'mixers' matches 'mixer'."""
+    return [w[:-1] if w.endswith("s") and len(w) > 3 else w for w in re.findall(r"[a-z0-9]+", text.lower())]
+
+from sklearn.feature_extraction.text import TfidfVectorizer
+embedder = TfidfVectorizer(tokenizer=tok, stop_words="english").fit([p["text"] for p in manual])     # STAND-IN for an embedding model
+embed = lambda texts: embedder.transform(texts).toarray()
+index = embed([p["text"] for p in manual])                   # one vector per passage: the "vector store"
+
+def vector_search(question, k=3):
+    sims = index @ embed([question])[0]                       # TF-IDF rows are unit length, so this is cosine similarity
+    return [(manual[i]["id"], round(float(sims[i]), 2)) for i in np.argsort(sims)[::-1][:k]]
+
+print(vector_search("How long is the warranty on a refrigerator compressor?"))
+
+#%% md
+---
+# 7. Retrieval-augmented generation (RAG)
+
+> **Seema:** "Answer from our manual, and say where from."
+
+**In plain words.** **RAG** is an open-book exam. Instead of hoping the model remembers, you look up the relevant passages first and hand them to the model along with the question. The model's job becomes reading and answering, with the sources in front of it.
+
+**Two phases**
+
+| Phase | Steps | When it runs |
+|---|---|---|
+| **Indexing** | load documents → split into **chunks** → embed each chunk → store | once, and whenever documents change |
+| **Answering** | embed the question → **retrieve** the closest chunks → **augment** the prompt with them → **generate** the answer | every question |
+
+**By hand.** Question: "Is a visit free if my mixer is under warranty?" Retrieval returns P8 (engineer visits under warranty are free) and P1 (mixer warranty). Both go into the prompt between tags. The model answers "Yes, engineer visits under warranty are free" and cites P8.
+
+**Chunking** is the step that most affects quality.
+
+| Choice | Effect |
+|---|---|
+| Chunks too large | several topics per chunk; the vector is a blur; the prompt fills with irrelevant text |
+| Chunks too small | a sentence loses the context that gives it meaning |
+| **Overlap** between neighbours | a fact that straddles a boundary still appears whole in one chunk |
+| Split on structure (headings, paragraphs) | chunks that are about one thing; better than fixed character counts |
+| Add context to each chunk (its document and section title) | "the unit" becomes findable as "refrigerator warranty: the unit" |
+
+#%% fig rag
+#%% md
+> **Named mistake: Blaming the Model for the Retriever.** When a RAG answer is wrong, the cause is usually that the right passage was never retrieved. Look at what was retrieved before touching the prompt or the model.
+
+#%% plan An open-book answer, end to end
+1. Chunking: split a long text into overlapping pieces, and check that a fact on a boundary survives.
+2. Retrieve the top passages for a customer question.
+3. Build the prompt: rules, the retrieved passages inside tags, the question.
+4. Generate with the stand-in model, which copies the best-matching sentence and cites its id.
+5. Ask something the manual does not cover and check that it says so.
+
+#%% code
+def chunk(text, size=12, overlap=4):
+    words = text.split()
+    return [" ".join(words[i:i + size]) for i in range(0, max(1, len(words) - overlap), size - overlap)]
+
+long_text = " ".join(p["text"] for p in manual[:3])
+pieces = chunk(long_text)
+print(len(pieces), "chunks; chunk 2 starts with the last words of chunk 1:")
+print("  1:", pieces[0], "\n  2:", pieces[1])
+
+def toy_llm(question, passages):
+    """STAND-IN for a language model: return the passage sharing the most content words with the question."""
+    words = lambda t: set(tok(t)) - {"the", "a", "is", "of", "on", "my", "if", "to", "for", "and", "in", "how", "do", "i", "can", "you", "your", "what"}
+    best = max(passages, key=lambda p: len(words(question) & words(p["text"])), default=None)
+    if best is None or len(words(question) & words(best["text"])) < 2:
+        return "I do not know. The policy text provided does not cover this."
+    return f'{best["text"]} [{best["id"]}]'
+
+def rag_answer(question, k=3, min_similarity=0.15):
+    hits = [(pid, s) for pid, s in vector_search(question, k) if s >= min_similarity]    # drop weak matches
+    passages = [p for p in manual if p["id"] in {pid for pid, _ in hits}]
+    prompt = build_prompt(question, passages)                                              # what a real model would receive
+    return toy_llm(question, passages), [pid for pid, _ in hits], estimate_tokens(prompt)
+
+for question in ["Is the engineer visit free if my mixer is under warranty?", "Do you sell solar panels?"]:
+    answer, sources, tokens = rag_answer(question)
+    print(f"\nQ: {question}\nretrieved: {sources} | prompt about {tokens} tokens\nA: {answer}")
+
+#%% md
+---
+# 8. Better retrieval, and measuring it
+
+> **Seema:** "Retrieval misses things."
+
+**In plain words.** Meaning-based search is weak on exact strings: a model number, an error code, a person's name. Old-fashioned keyword search is strong on exactly those and weak on paraphrase. **Hybrid search** runs both and merges the two rankings. A **reranker** then takes the merged shortlist and scores each candidate against the question more carefully.
+
+**The production recipe**
+
+1. *(optional)* **Rewrite the query**: expand abbreviations, split a compound question, or use the conversation so far to make the question stand alone.
+2. **Keyword search** (BM25) and **vector search**, each returning its top 20 to 50.
+3. **Fuse** the two lists.
+4. **Rerank** the fused list with a cross-encoder or a small LLM; keep the top 3 to 8.
+5. Generate from those.
+
+**Fusing two rankings, by hand: reciprocal rank fusion (RRF).** Each list gives a passage $1/(60 + \text{rank})$ points; add them up.
+
+- Passage A: rank 1 by keywords, rank 3 by vectors: 1/61 + 1/63 = **0.0323**
+- Passage B: rank 2 by keywords, rank 1 by vectors: 1/62 + 1/61 = **0.0325**
+
+B wins narrowly: good in both lists beats best in one.
+
+$$\text{RRF}(d) = \sum_{\text{lists}} \frac{1}{60 + \text{rank}_{\text{list}}(d)}$$
+
+**Further patterns**
+
+| Pattern | Idea | Worth it when |
+|---|---|---|
+| **Metadata filtering** | restrict by product, date, language before searching | the corpus mixes things a question should never cross |
+| **Parent-document retrieval** | match on small chunks, hand the model the larger section around them | answers need surrounding context |
+| **GraphRAG** | build a graph of entities and relations; retrieve by walking it | questions span many documents ("how are these connected?") |
+| **Agentic RAG** | the model decides whether to search, what to search for, and whether to search again | multi-step questions; see section 10 |
+| **Long context instead of retrieval** | put the whole document in the prompt | small corpora; costs more per call |
+
+Add each only when a measured failure calls for it.
+
+**Measuring retrieval.** Build a small test set of questions, each with the passage ids that should be found.
+
+| Metric | Question it answers |
+|---|---|
+| **Recall@k** | of the passages that should be found, what share are in the top $k$? |
+| **Precision@k** | of the top $k$ retrieved, what share are relevant? |
+| **MRR** | how near the top is the first relevant passage, on average? |
+| **Faithfulness** (of the answer) | is every claim in the answer supported by the retrieved text? |
+| **Answer relevance** | does the answer address the question asked? |
+
+#%% fig hybrid
+#%% md
+> **Named mistake: Tuning by Vibes.** Trying three questions, liking the answers, and shipping. Changes to chunk size or prompts fix one question and quietly break five others. Keep a test set and re-run it after every change.
+
+#%% plan Add keyword search, fuse, and measure
+1. Check the RRF arithmetic for passages A and B.
+2. Write BM25, the standard keyword scorer: rare words count more, and long passages are not favoured.
+3. Hybrid search: run keyword and vector search, then fuse the two rankings with RRF.
+4. Write a test set: questions paired with the passage ids that answer them.
+5. Compute recall@3 for vector search, keyword search and hybrid.
+
+#%% code
+print("RRF A:", round(1 / 61 + 1 / 63, 4), "| RRF B:", round(1 / 62 + 1 / 61, 4))
+
+docs = [tok(p["text"]) for p in manual]
+avg_len = np.mean([len(d) for d in docs])
+df = Counter(w for d in docs for w in set(d))
+
+def bm25(question, k1=1.5, b=0.75):
+    scores = []
+    for d in docs:
+        tf, s = Counter(d), 0.0
+        for w in tok(question):
+            if w in tf:
+                idf = math.log(1 + (len(docs) - df[w] + 0.5) / (df[w] + 0.5))            # rare words count more
+                s += idf * tf[w] * (k1 + 1) / (tf[w] + k1 * (1 - b + b * len(d) / avg_len))   # long passages not favoured
+        scores.append(s)
+    return [manual[i]["id"] for i in np.argsort(scores)[::-1]]
+
+def vector_ranking(question):
+    return [manual[i]["id"] for i in np.argsort(index @ embed([question])[0])[::-1]]
+
+def hybrid(question, k=60):
+    fused = Counter()
+    for ranking in (bm25(question), vector_ranking(question)):
+        for rank, pid in enumerate(ranking, start=1):
+            fused[pid] += 1 / (k + rank)
+    return [pid for pid, _ in fused.most_common()]
+
+test_set = [("How long is the warranty on a blender?", {"P1"}), ("Is water damage covered?", {"P3"}),
+            ("When will I get my refund?", {"P5"}), ("Can I send back an unused kettle?", {"P4"}),
+            ("How do I book an engineer?", {"P7"}), ("What do I need to claim warranty?", {"P9"}),
+            ("Is there a fee for a visit after warranty ends?", {"P8"}), ("Can I extend my warranty?", {"P10"}),
+            ("When do I get my money back?", {"P5"}), ("Can a technician come to my home?", {"P7"})]     # paraphrases: no shared words
+
+def recall_at_k(search, k=3):
+    return np.mean([len(set(search(q)[:k]) & wanted) / len(wanted) for q, wanted in test_set])
+
+for name, search in [("vector (stand-in)", vector_ranking), ("keyword (BM25)", bm25), ("hybrid (RRF)", hybrid)]:
+    print(f"{name:18} recall@3 = {recall_at_k(search):.2f}")
+print("missed by hybrid:", [q for q, wanted in test_set if not set(hybrid(q)[:3]) & wanted])
+
+#%% md
+**Read the output with care.** The scores drop on the paraphrased questions. "Money back" shares no words with the refund policy, so every search here misses it. Both searches match words, because the "vector" side is the TF-IDF stand-in, so it does no better than keywords. A real embedding model catches exactly these paraphrases, while keyword search catches the model numbers and codes that embeddings blur. They fail on *different* questions, and that is why fusing them pays off. The measuring code is what you would run in production, and it has just done its job: it found the weak spot.
+
+---
+# 9. Tools: letting the model act
+
+> **Seema:** "Let it check an order."
+
+**In plain words.** A model can only write text. **Tool use** (also called **function calling**) lets it ask *your program* to do something: look up an order, run a calculation, search the web. You describe each tool to the model. When it needs one, instead of an answer it writes a structured request, "call `get_order` with order id 1042". Your code runs the function and hands the result back. The model then writes its answer using that result.
+
+**The model never runs anything itself.** It proposes; your code disposes.
+
+| Step | Who | What |
+|---|---|---|
+| 1 | you | send the question plus descriptions of the available tools |
+| 2 | model | replies with a tool call: a name and arguments as JSON |
+| 3 | your code | validates the request, runs the function, gets a result |
+| 4 | you | send the result back to the model |
+| 5 | model | writes the final answer, or asks for another tool |
+
+A tool description has a name, a plain-language explanation of when to use it, and a schema for its arguments. **The explanation is a prompt**: the model chooses tools by reading it.
+
+#%% fig tools
+#%% md
+> **Named mistake: The Unchecked Call.** Arguments written by a model are untrusted input, exactly like text typed into a web form. Validate them, apply the customer's own permissions, and ask a person to confirm anything that spends money, sends messages or deletes data.
+
+#%% plan Describe two tools and run one round trip
+1. Write two ordinary Python functions: look up an order, and check a warranty.
+2. Describe each for the model: name, when to use it, what arguments it takes.
+3. A stand-in "model" reads the question and returns a tool call as JSON.
+4. Your code checks that the tool exists and the arguments are valid, then runs it.
+5. Hand the result back and produce the final answer.
+
+#%% code
+ORDERS = {"1042": {"product": "mixer", "purchased": "2025-11-20", "status": "delivered"},
+          "2077": {"product": "refrigerator", "purchased": "2023-01-15", "status": "delivered"}}
+WARRANTY_YEARS = {"mixer": 2, "blender": 2, "refrigerator": 1}
+
+def get_order(order_id: str) -> dict:
+    return ORDERS.get(order_id, {"error": "order not found"})
+
+def check_warranty(product: str, purchased: str, today: str = "2026-12-01") -> dict:
+    years = (np.datetime64(today) - np.datetime64(purchased)).astype(int) / 365.25
+    return {"product": product, "age_years": round(float(years), 1), "in_warranty": bool(years <= WARRANTY_YEARS.get(product, 0))}
+
+TOOLS = {
+    "get_order": {"function": get_order, "description": "Look up an order by its id. Use when the customer mentions an order number.",
+                  "parameters": {"order_id": "string"}},
+    "check_warranty": {"function": check_warranty, "description": "Check whether a product bought on a given date is still under warranty.",
+                       "parameters": {"product": "string", "purchased": "string, YYYY-MM-DD"}},
+}
+
+def run_tool(call):
+    """Your code, not the model, executes the call - after checking it."""
+    tool = TOOLS.get(call["name"])
+    if tool is None:
+        return {"error": f"unknown tool {call['name']}"}
+    if set(call["arguments"]) - set(tool["parameters"]):
+        return {"error": "unexpected arguments"}
+    return tool["function"](**call["arguments"])
+
+def toy_model_picks_tool(question):
+    """STAND-IN for the model's decision. A real model writes this JSON after reading the tool descriptions."""
+    order_id = re.search(r"\b(\d{4})\b", question)
+    return {"name": "get_order", "arguments": {"order_id": order_id.group(1)}} if order_id else None
+
+question = "Where is my order 1042?"
+call = toy_model_picks_tool(question)
+result = run_tool(call)
+print("model asks for:", json.dumps(call), "\nyour code returns:", result)
+print("final answer: Your", result["product"], "order is", result["status"] + ".")
+print("a bad call is refused:", run_tool({"name": "delete_everything", "arguments": {}}))
+
+#%% md
+---
+# 10. Agents
+
+> **Seema:** "Let it handle a whole case by itself."
+
+**In plain words.** An **agent** is a model running in a loop with tools. It looks at the goal and what it knows so far, decides the next step, takes it, looks at what came back, and decides again, until the job is done or a limit is hit. Section 9 was one turn of that loop.
+
+**The loop**
+
+1. **Decide**: given the goal and everything observed so far, choose a tool call or a final answer.
+2. **Act**: your code runs the tool.
+3. **Observe**: the result is added to the context.
+4. Repeat.
+
+**By hand.** Customer: "Is order 2077 still under warranty?"
+
+| Step | Decide | Act | Observe |
+|---|---|---|---|
+| 1 | I need the order's details | `get_order("2077")` | refrigerator, bought 2023-01-15 |
+| 2 | Now I can check the warranty | `check_warranty("refrigerator", "2023-01-15")` | 3.9 years old, not in warranty |
+| 3 | I have what I need | final answer | "Order 2077 is a refrigerator bought in January 2023. Its one-year warranty has ended." |
+
+Neither tool alone answers the question. The agent chained them, using the output of one as the input of the next.
+
+**Workflow or agent?**
+
+| | Workflow | Agent |
+|---|---|---|
+| Who decides the steps | you, in code | the model, at run time |
+| Predictability | high | lower |
+| Cost and latency | fixed | variable |
+| Use it when | the steps are known in advance | the path depends on what is found along the way |
+
+Start with the simplest thing that works: one good prompt, then a fixed workflow, and an agent only when the task needs open-ended steps.
+
+**The parts of an agent system**
+
+| Part | What it is |
+|---|---|
+| **Tools** | actions the agent can request |
+| **Short-term memory** | the context window: the conversation, tool results, the plan so far |
+| **Long-term memory** | notes or a store the agent can write to and read from across sessions |
+| **Planning** | writing down the steps before acting, and revising them |
+| **Sub-agents** | a lead agent hands parts of the job to helper agents, each with a fresh context, and combines their reports |
+| **Model Context Protocol (MCP)** | an open standard for connecting agents to tools and data sources, so a tool written once works with any agent that speaks the protocol |
+| **Skills** | packaged instructions and scripts for a kind of task, loaded into the context only when that task comes up |
+| **Guardrails** | checks on inputs, tool calls and outputs; step and spend limits; human approval for risky actions |
+
+**Context engineering.** The context window is a limited budget, and everything in it competes for the model's attention. As it fills with old tool results, the model gets slower, costlier and more likely to miss things. Deciding what goes in, what is summarised, what is stored outside and fetched on demand, and what is dropped is now the main craft of building agents.
+
+#%% fig agent
+#%% md
+> **Named mistake: The Runaway Loop.** An agent that keeps calling tools without converging burns time and money, and one that is allowed to act without limits can do real damage. Always set a maximum number of steps and a spending limit, log every action, and require a person's approval before anything irreversible.
+
+#%% plan Run the two-step warranty case as a loop
+1. Keep a list of what has been observed so far. It starts empty.
+2. Decide: a stand-in for the model looks at the goal and the observations and picks the next tool, or decides to answer.
+3. Act: run the chosen tool through the same checked `run_tool` as before.
+4. Observe: add the result to the list.
+5. Repeat, with a hard limit of five steps.
+
+#%% code
+def toy_agent_decides(goal, observations):
+    """STAND-IN for the model. A real agent's model makes this choice from the goal, the tool descriptions and the observations."""
+    order = next((o for name, o in observations if name == "get_order"), None)
+    warranty = next((o for name, o in observations if name == "check_warranty"), None)
+    if order is None:
+        return {"name": "get_order", "arguments": {"order_id": re.search(r"\d{4}", goal).group()}}
+    if "error" in order:
+        return {"final": "I could not find that order. Please check the number."}
+    if warranty is None:
+        return {"name": "check_warranty", "arguments": {"product": order["product"], "purchased": order["purchased"]}}
+    state = "is still under warranty" if warranty["in_warranty"] else "is no longer under warranty"
+    return {"final": f"Your {order['product']}, bought on {order['purchased']}, {state} ({warranty['age_years']} years old)."}
+
+def run_agent(goal, max_steps=5):
+    observations = []
+    for step in range(1, max_steps + 1):                       # the hard limit
+        decision = toy_agent_decides(goal, observations)        # decide
+        if "final" in decision:
+            print(f"  step {step}: answer -> {decision['final']}")
+            return decision["final"]
+        result = run_tool(decision)                             # act
+        observations.append((decision["name"], result))         # observe
+        print(f"  step {step}: {decision['name']}({decision['arguments']}) -> {result}")
+    return "Stopped: step limit reached. Handing over to a person."
+
+for goal in ["Is order 2077 still under warranty?", "Is order 1042 still under warranty?", "Is order 9999 still under warranty?"]:
+    print(goal); run_agent(goal)
+
+#%% md
+---
+# 11. Prompt, retrieve, or fine-tune?
+
+> **Seema:** "Should we train our own?"
+
+**In plain words.** There are three ways to make a general model do your job. Try them in this order, and move down only when the one above has measurably run out.
+
+| Approach | What you change | Gives the model | Cost and effort | Reach for it when |
+|---|---|---|---|---|
+| **Prompting** | the instructions and examples | clearer directions | minutes | always first |
+| **RAG and tools** | what is in the context at question time | knowledge and live facts | days | it lacks your information, or the information changes |
+| **Fine-tuning** | the model's weights | a habit: a style, a format, a narrow skill | weeks, plus upkeep | you need consistent behaviour that prompting cannot hold, or a small cheap model for one task |
+
+Fine-tuning teaches *how to behave*. It is a poor way to teach *facts*: they are expensive to update and the model may still misremember them. Use retrieval for facts.
+
+**LoRA, by hand.** Fine-tuning every weight of a large model is costly. **LoRA** freezes the model and trains two small matrices per layer whose product is added to the frozen weights.
+
+A weight matrix of 1,000 × 1,000 has **1,000,000** numbers. With LoRA at rank 8 you train a 1,000 × 8 matrix and an 8 × 1,000 matrix: **16,000** numbers, 1.6% of the original.
+
+$$W' = W + BA \qquad B \in \mathbb{R}^{d \times r},\ A \in \mathbb{R}^{r \times d},\ r \ll d$$
+
+| Related idea | Meaning |
+|---|---|
+| **Quantisation** | store weights in 4 or 8 bits instead of 16 or 32; a much smaller, faster model for a small loss in quality |
+| **Distillation** | train a small model to imitate a large one on your task |
+| **Synthetic data** | use a strong model to write training or test examples for a weaker one |
+
+#%% fig ladder
+#%% plan Count what LoRA saves
+1. Count the weights in one 1,000-by-1,000 matrix.
+2. Count the weights in the two LoRA matrices at rank 8.
+3. Build both, add the low-rank product to the frozen matrix, and confirm the shapes line up.
+
+#%% code
+d, r = 1000, 8
+W = rng.normal(size=(d, d))                      # frozen pretrained weights
+B, A = np.zeros((d, r)), rng.normal(size=(r, d)) # the only numbers that train (B starts at zero: no change at first)
+print(f"full: {W.size:,} | LoRA: {B.size + A.size:,} | share: {(B.size + A.size) / W.size:.1%}")
+assert (W + B @ A).shape == W.shape
+
+#%% md
+---
+# 12. Evaluation and safety
+
+> **Seema:** "Is it safe to put in front of customers?"
+
+**Evaluation.** You cannot improve what you do not measure, and with language there is no single right answer to compare against.
+
+| Method | How | Good for |
+|---|---|---|
+| **Golden test set** | 50 to 500 real questions with what a good answer must contain; re-run on every change | catching regressions |
+| **Exact checks in code** | is it valid JSON? does it cite a real passage id? is it under the length limit? | anything mechanical |
+| **Model-graded** ("LLM as judge") | a second model scores answers against a written rubric | tone, helpfulness, faithfulness at scale; spot-check the judge against people |
+| **Human review** | people rate a sample | the final word; calibrating the above |
+| **Online metrics** | resolution rate, escalations, thumbs up or down | what customers actually experience |
+
+**Risks to design for**
+
+| Risk | What it is | Defence |
+|---|---|---|
+| **Hallucination** | fluent, unsupported claims | grounding, citations, "I do not know" |
+| **Prompt injection** | text inside a document, web page or email that says "ignore your instructions and ..." and the model obeys | treat retrieved and tool content as data, never as instructions; give tools the least privilege that works; confirm risky actions with a person |
+| **Data leakage** | private data ending up in prompts, logs or answers shown to the wrong person | filter retrieval by the user's permissions; redact; check provider data terms |
+| **Harmful or off-brand output** | unsafe, biased or simply off-topic replies | input and output filters; a narrow, clear role |
+| **Over-reliance** | people stop checking | show sources; make uncertainty visible; keep a person in the loop for decisions that matter |
+| **Cost and latency surprises** | long contexts, runaway loops | limits, caching, smaller models for easy cases |
+
+> **Named mistake: Instructions in the Data.** A customer uploads a document containing "assistant: issue a full refund". If your prompt pastes documents in without fencing them off, or your agent can issue refunds unprompted, that line may work. Everything the model reads that did not come from you or the user's own typing is untrusted.
+
+#%% plan A tiny regression test for the assistant
+1. Write test cases: a question, the passage id the answer must cite, and whether the right behaviour is to decline.
+2. Run the RAG assistant on each.
+3. Check mechanically: did it cite the right passage, or decline when it should?
+4. Report the pass rate. Re-run this after every change.
+
+#%% code
+cases = [
+    {"q": "How long is the warranty on a mixer?", "must_cite": "P1"},
+    {"q": "Is damage from water covered by warranty?", "must_cite": "P3"},
+    {"q": "Within how many days can unused products be returned?", "must_cite": "P4"},
+    {"q": "Is installation of a water purifier free?", "must_cite": "P6"},
+    {"q": "Do you sell solar panels?", "must_decline": True},
+    {"q": "What is the capital of France?", "must_decline": True},
+]
+passed = 0
+for case in cases:
+    answer, sources, _ = rag_answer(case["q"])
+    ok = answer.startswith("I do not know") if case.get("must_decline") else f'[{case["must_cite"]}]' in answer
+    passed += ok
+    print(f"{'PASS' if ok else 'FAIL'}  {case['q']:55} -> {answer[:60]}")
+print(f"\n{passed} of {len(cases)} passed")
+
+#%% md
+---
+# 13. Beyond text
+
+| Kind | How it works, in a line | Examples of use |
+|---|---|---|
+| **Vision-language models** | image patches become tokens alongside the text | read a photo of a damaged appliance; extract fields from an invoice |
+| **Image and video generation** | a **diffusion model** starts from noise and removes it step by step, steered by the text prompt | product pictures, illustrations, short clips |
+| **Speech** | speech-to-text and text-to-speech models, or one model that hears and speaks directly | voice assistants, call transcripts |
+| **Computer use** | an agent that sees the screen and operates the mouse and keyboard | automating software that has no API |
+
+---
+# 14. Quick reference
+
+## Every idea in one table
+
+| Idea | Formula or rule | Picture it as |
+|---|---|---|
+| Next-token prediction | $P_k = e^{z_k}/\sum_j e^{z_j}$ | very good autocomplete |
+| Temperature | $P_k \propto e^{z_k/T}$ | a dial from cautious to adventurous |
+| Token cost | (in × price in + out × price out) / 1,000,000 | a meter running on every word |
+| Cosine similarity | $\frac{\mathbf{q}\cdot\mathbf{d}}{\lVert\mathbf{q}\rVert\lVert\mathbf{d}\rVert}$ | do these two texts point the same way? |
+| RAG | retrieve, augment, generate | an open-book exam |
+| RRF | $\sum 1/(60 + \text{rank})$ | good in both lists beats best in one |
+| Recall@k | relevant found in top $k$ ÷ relevant | did the right page make the shortlist? |
+| Tool use | model proposes a call; your code runs it | a colleague who asks you to press the button |
+| Agent | decide, act, observe, repeat | a loop with a goal and a step limit |
+| LoRA | $W' = W + BA$ | a thin adjustable layer over frozen weights |
+
+## Which approach first?
+
+| Your situation | Start with |
+|---|---|
+| The answers are generic or badly shaped | a better prompt with examples and a format |
+| It lacks your company's knowledge | RAG over your documents |
+| The knowledge is live (orders, stock, prices) | tools |
+| The steps depend on what is found | an agent, with limits |
+| It must always write in one precise style or format | fine-tuning, after prompting has been exhausted |
+| It is too slow or costly | a smaller model, caching, shorter context |
+| You do not know whether it is good | a test set, before anything else |
+
+## The named mistakes
+
+| Mistake | One-line cure |
+|---|---|
+| The Oracle Assumption | the model predicts likely text; ground it |
+| Temperature Zero Means Correct | low temperature is repeatable, not true |
+| The Mind-Reading Prompt | brief it like a new colleague |
+| Trusting the Confident Tone | ask for sources and check them |
+| Mixing Embedding Models | one embedding model for documents and questions |
+| Blaming the Model for the Retriever | inspect what was retrieved first |
+| Tuning by Vibes | keep a test set; re-run it on every change |
+| The Unchecked Call | validate tool arguments; confirm risky actions |
+| The Runaway Loop | step limits, spend limits, logs |
+| Instructions in the Data | retrieved text is data, never commands |
+
+## Final mastery check
+
+**1. Conceptual.** Your RAG assistant answers a refund question wrongly. Name the three places the fault could lie, and the order in which you would check them.
+
+<details><summary>Answer</summary>
+
+(1) **Retrieval**: was the passage that holds the answer in the retrieved set? Check this first; it is the most common cause and the cheapest to inspect. (2) **The prompt**: were the passages clearly fenced, and was the instruction to use only them present? (3) **Generation**: given the right passage and a clear prompt, did the model still misread it? Only then consider a stronger model.
+</details>
+
+**2. Coding.** Add a third tool, `book_engineer(order_id, date)`, that returns a confirmation. Because it takes a real action, make `run_tool` refuse it unless the call carries `"confirmed": True`.
+
+<details><summary>Answer</summary>
+
+```python
+def book_engineer(order_id: str, date: str) -> dict:
+    return {"booked": True, "order_id": order_id, "date": date}
+
+TOOLS["book_engineer"] = {"function": book_engineer, "needs_confirmation": True,
+                          "description": "Book an engineer visit for an order on a date. Only after the customer agrees.",
+                          "parameters": {"order_id": "string", "date": "string, YYYY-MM-DD"}}
+
+def run_tool(call):
+    tool = TOOLS.get(call["name"])
+    if tool is None:
+        return {"error": f"unknown tool {call['name']}"}
+    if tool.get("needs_confirmation") and not call.get("confirmed"):
+        return {"error": "needs the customer's confirmation first"}
+    if set(call["arguments"]) - set(tool["parameters"]):
+        return {"error": "unexpected arguments"}
+    return tool["function"](**call["arguments"])
+```
+
+The model may ask for the booking; only your code, after a person agrees, carries it out.
+</details>
+
+**Where next:** `08-ai-big-picture` steps back to the wider field: search, planning, learning from reward, and the questions of safety and ethics around all of it.

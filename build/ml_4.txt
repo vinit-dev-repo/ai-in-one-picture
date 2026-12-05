@@ -1,0 +1,379 @@
+#%% md
+---
+# 8. Decision trees and tree ensembles
+
+> **Meera:** "I need rules I can explain to support staff."
+
+**In plain words.** A decision tree plays twenty questions with the data. "Is it raining? If yes: is the distance over 5 km? ..." Each question splits the orders into two groups. The answer at the bottom of each path, a **leaf**, is the prediction.
+
+**The story.** Ten past orders, 5 late and 5 on time. You may ask one yes/no question first. **Which is better: "Is it raining?" or "Is it peak hour?"**
+
+| Question | "Yes" group | "No" group |
+|---|---|---|
+| Raining? | 5 orders, **4 late** | 5 orders, **1 late** |
+| Peak hour? | 6 orders, **4 late** | 4 orders, **1 late** |
+
+Rain separates late from on-time more cleanly. A tree needs a number for "cleanly".
+
+**By hand: entropy.** Entropy measures how mixed a group is. A 50/50 group has entropy 1 (most mixed). An all-late or all-on-time group has entropy 0 (pure).
+
+- Before any question: 5 of 10 late, so $H(0.5) = 1$.
+- Rain: both groups are 80/20, and $H(0.8) = 0.72$. Weighted average: 0.5 × 0.72 + 0.5 × 0.72 = 0.72.
+  **Information gain = 1 − 0.72 = 0.28.**
+- Peak hour: $H(4/6) = 0.92$ and $H(1/4) = 0.81$. Weighted: 0.6 × 0.92 + 0.4 × 0.81 = 0.88.
+  **Information gain = 1 − 0.88 = 0.12.**
+
+Rain wins, so the tree asks about rain first.
+
+#%% fig tree
+#%% md
+**The formulas.** With $p_1$ the share of positive (late) examples in a group:
+
+$$H(p_1) = -p_1\log_2(p_1) - (1-p_1)\log_2(1-p_1)$$
+
+$$\text{Information gain} = H(p_1^{\text{parent}}) - \left(w^{\text{left}}H(p_1^{\text{left}}) + w^{\text{right}}H(p_1^{\text{right}})\right)$$
+
+$w^{\text{left}}$ and $w^{\text{right}}$ are the shares of examples going each way. The gain is how much the question *reduced* the mixing.
+
+**Why this formula, and the alternative.** **Gini impurity**, $2p_1(1-p_1)$ for two classes, measures the same thing without a logarithm. It is scikit-learn's default and almost always picks the same split. Use either.
+
+**How a tree is built**
+
+1. Start with all examples at the root.
+2. Try every feature (and, for numbers, every threshold between sorted values). Keep the split with the highest gain.
+3. Repeat inside each branch.
+4. Stop when a group is pure, the tree reaches its depth limit, the gain is too small, or the group is too small.
+
+For **regression trees** the leaf predicts the average of its examples, and the split is chosen to reduce **variance** instead of entropy.
+
+#%% plan Pick the best question to ask
+1. Write a function for entropy: how mixed is a group?
+2. Information gain = the parent's entropy minus the weighted average entropy of the two child groups.
+3. Compare the gain from "raining?" with the gain from "peak hour?".
+4. Let scikit-learn grow a three-question-deep tree on the real data and print its rules.
+
+#%% code
+def entropy(p):
+    """How mixed is a group where a share p is positive? 0 = pure, 1 = fifty-fifty."""
+    if p in (0, 1):
+        return 0.0
+    return -p * np.log2(p) - (1 - p) * np.log2(1 - p)
+
+def information_gain(parent_p, groups):
+    """groups: list of (number of examples, share positive) for each branch."""
+    total = sum(n for n, _ in groups)
+    return entropy(parent_p) - sum(n / total * entropy(p) for n, p in groups)
+
+print("gain from 'raining?'  :", round(information_gain(0.5, [(5, 4/5), (5, 1/5)]), 3), " (hand: 0.28)")
+print("gain from 'peak hour?':", round(information_gain(0.5, [(6, 4/6), (4, 1/4)]), 3), " (hand: 0.12)")
+
+# Shortcut: a real tree on the QuickBite data, printed as rules.
+from sklearn.tree import DecisionTreeClassifier, export_text
+tree_features = ["distance_km", "prep_min", "items", "rain", "peak_hour"]
+Xtr_tree, Xva_tree = X_train[tree_features].fillna(X_train.prep_min.median()), X_val[tree_features].fillna(X_train.prep_min.median())
+tree = DecisionTreeClassifier(max_depth=3, criterion="entropy", random_state=0).fit(Xtr_tree, yl_train)
+print(export_text(tree, feature_names=tree_features))
+print("validation accuracy, depth 3:", round(tree.score(Xva_tree, yl_val), 3))
+
+#%% md
+> **Named mistake: The Bottomless Tree.** With no depth limit a tree keeps splitting until every leaf holds one order. Training accuracy hits 100% and the tree has memorised the data. Limit `max_depth`, or require a minimum number of examples per leaf.
+
+**Experiment.** In the cell above, change `max_depth=3` to `max_depth=None`. *Predict first:* what happens to training accuracy, and to validation accuracy? Add `print(tree.score(Xtr_tree, yl_train))` and compare the two.
+
+<details><summary>What you should see</summary>
+
+Training accuracy jumps to almost 100% while validation accuracy stays well below it. Validation does improve over depth 3, which tells you depth 3 was too shallow for this data (some bias). The large new gap tells you the unlimited tree memorises (variance). Depth is a dial between the two, and the right setting is found by cross-validation (section 7.1).
+</details>
+
+## 8.1 Many trees are better than one
+
+A single tree is jumpy: change a handful of training orders and the first question can change, giving a very different tree. The cure is to build many different trees and let them vote.
+
+| Method | How the trees are made different | How they combine | Mainly reduces |
+|---|---|---|---|
+| **Bagging** | Each tree trains on a random sample drawn *with replacement* (a "bootstrap" sample) | Vote / average | Variance |
+| **Random forest** | Bagging, plus each split may only choose from a random subset of features (about $\sqrt{n}$) | Vote / average | Variance |
+| **Boosting** | Trees are built one after another; each new tree concentrates on the examples the earlier ones got wrong | Weighted sum | Bias, then variance |
+
+#%% fig ensembles
+#%% md
+**Boosting in plain words.** A student sits a mock exam, then spends the next study session on the questions they got wrong, then repeats. Each tree is a small correction to the team so far.
+
+**Which library?**
+
+| Tool | Notes |
+|---|---|
+| `HistGradientBoostingClassifier` / `Regressor` | Built into scikit-learn. Fast, handles missing values and categorical columns itself. A strong default |
+| **XGBoost**, **LightGBM**, **CatBoost** | Separate libraries with the same idea, widely used in industry and competitions. CatBoost is especially good with many categorical columns |
+| `RandomForestClassifier` | Needs almost no tuning; a dependable first ensemble |
+
+#%% plan One tree against a team of trees
+1. Train a single unlimited tree, a random forest and a gradient-boosting model on the same data.
+2. For each, print training accuracy next to validation accuracy.
+3. Try XGBoost as well, if it is installed.
+
+#%% code
+from sklearn.ensemble import RandomForestClassifier, HistGradientBoostingClassifier
+
+models = {
+    "one deep tree":     DecisionTreeClassifier(random_state=0),
+    "random forest":     RandomForestClassifier(n_estimators=200, random_state=0),
+    "gradient boosting": HistGradientBoostingClassifier(max_depth=3, learning_rate=0.1, random_state=0),
+}
+for name, model in models.items():
+    model.fit(Xtr_tree, yl_train)
+    print(f"{name:18s} train {model.score(Xtr_tree, yl_train):.3f} | validation {model.score(Xva_tree, yl_val):.3f}")
+
+# XGBoost has the same fit/predict interface. It is optional, so this cell runs without it.
+try:
+    from xgboost import XGBClassifier
+    xgb = XGBClassifier(n_estimators=200, max_depth=3, learning_rate=0.1).fit(Xtr_tree, yl_train)
+    print(f"{'xgboost':18s} train {xgb.score(Xtr_tree, yl_train):.3f} | validation {xgb.score(Xva_tree, yl_val):.3f}")
+except ImportError:
+    print("xgboost not installed (pip install xgboost) - HistGradientBoosting above plays the same role")
+
+#%% md
+**Read the output.** The single deep tree scores almost 100% on training and much lower on validation: that gap is the Bottomless Tree. The ensembles narrow it and score higher on validation.
+
+## 8.2 Trees or neural networks?
+
+| | Tree ensembles | Neural networks |
+|---|---|---|
+| **Best on** | Tables: rows and columns, like a spreadsheet | Images, audio, text, and mixes of these with tables |
+| **Training speed** | Fast | Slower; often needs a GPU |
+| **Preparation needed** | Little: no scaling, missing values handled | Scaling and careful encoding |
+| **Explainable** | A small tree is; a big ensemble needs tools (section 15) | Hard |
+| **Transfer learning** | No | Yes, a major strength |
+
+For spreadsheet-style data, gradient-boosted trees remain the first thing to try.
+
+<details><summary><b>Check yourself:</b> A group has 3 late and 3 on-time orders. A split sends all 3 late orders left and all 3 on-time orders right. What is the information gain?</summary>
+
+1.0, the maximum. The parent has entropy 1 (50/50). Both children are pure, entropy 0. Gain = 1 − 0 = 1.
+</details>
+
+---
+# 9. Other models worth knowing
+
+> **Meera:** "Are there other models worth a try?"
+
+| Model | In plain words | Strength | Weakness |
+|---|---|---|---|
+| **K-nearest neighbours (KNN)** | "Find the $k$ most similar past orders and copy their answer" | No training step; easy to explain | Slow on big data; needs scaling; struggles with many features |
+| **Naive Bayes** | "Count how often each clue appears with each answer, then multiply the odds" | Very fast; good first model for text | Assumes clues are independent, which is rarely true |
+| **Support vector machine (SVM)** | "Draw the dividing street as wide as possible between the two groups" | Strong on small, clean datasets; kernels handle curved boundaries | Slow beyond tens of thousands of rows; needs scaling |
+| **Neural network** | "Many logistic-regression units stacked in layers, each layer building on the last" | Learns its own features; the basis of deep learning | Needs more data, compute and tuning |
+
+**A neural network in one screen.** One **neuron** is logistic regression: a weighted sum followed by an **activation function**. A **layer** is many neurons side by side. A network feeds each layer's outputs into the next.
+
+$$\mathbf{a}^{[l]} = g\left(\mathbf{W}^{[l]}\mathbf{a}^{[l-1]} + \mathbf{b}^{[l]}\right)$$
+
+| Piece | Common choice | Why |
+|---|---|---|
+| Hidden-layer activation $g$ | **ReLU**: $\max(0, z)$ | Cheap, and learning does not stall for large $z$ |
+| Output for yes/no | sigmoid | A probability |
+| Output for one-of-many | softmax | Probabilities adding to 1 |
+| Output for a number | none (linear) | Any value |
+| Optimiser | **Adam** | Gradient descent that adapts its step size per parameter |
+
+#%% fig network
+#%% md
+Without activation functions, stacked layers collapse into one linear model, so the hidden activations are what make depth useful. Training uses **backpropagation**: the chain rule applied layer by layer to get every slope. The deep-learning cheat sheet (`04-deep-learning`) covers this in full.
+
+#%% plan Line up the alternatives
+1. Put five kinds of model in a list.
+2. Give each one the same preparation recipe, because all of them need scaled inputs.
+3. Train each on the same training orders.
+4. Compare their accuracy on the same validation orders.
+
+#%% code
+from sklearn.neighbors import KNeighborsClassifier
+from sklearn.naive_bayes import GaussianNB
+from sklearn.svm import SVC
+from sklearn.neural_network import MLPClassifier
+
+others = {
+    "KNN (k=15)":           KNeighborsClassifier(n_neighbors=15),
+    "Naive Bayes":          GaussianNB(),
+    "SVM (RBF kernel)":     SVC(kernel="rbf", C=1.0),
+    "Neural net (16, 8)":   MLPClassifier(hidden_layer_sizes=(16, 8), max_iter=2000, random_state=0),
+    "Logistic regression":  LogisticRegression(max_iter=1000),
+}
+for name, model in others.items():
+    pipe = make_pipeline(make_prep(), model).fit(X_train, yl_train)     # all of these need scaled inputs
+    print(f"{name:20s} validation accuracy {pipe.score(X_val, yl_val):.3f}")
+
+#%% md
+**Read the output.** Plain logistic regression lands within a couple of points of the best model here, because lateness really is close to a weighted sum of the features. **Start simple.** A fancier model has to earn its place on the validation set, and a difference this small on 120 orders could be luck.
+
+---
+# 10. Clustering: finding groups nobody labelled
+
+> **Meera:** "What kinds of customers do we have?"
+
+**In plain words.** Nobody has tagged customers as "occasional" or "regular". **Clustering** finds groups of similar rows by itself. The best-known method, **K-means**, works like placing $K$ pick-up kiosks in a city:
+
+1. Drop $K$ kiosks at random spots.
+2. Every customer walks to the nearest kiosk.
+3. Each kiosk moves to the middle of the customers who came to it.
+4. Repeat 2 and 3 until no kiosk moves.
+
+**By hand.** Six customers ordered this many times last month: 1, 2, 3, 10, 11, 12. We want $K=2$ groups. Start the two centres at **1** and **4**.
+
+| Round | Assign each customer to the nearest centre | Move centres to the group averages |
+|---|---|---|
+| 1 | {1, 2} to centre 1; {3, 10, 11, 12} to centre 4 | 1.5 and 9 |
+| 2 | {1, 2, 3} to centre 1.5; {10, 11, 12} to centre 9 | 2 and 11 |
+| 3 | Nobody changes group | Stop |
+
+Two groups appear: occasional customers (about 2 orders) and regulars (about 11).
+
+#%% fig kmeans
+#%% md
+**The formula.** K-means lowers this cost on every step, called the **distortion** or **inertia**:
+
+$$J = \frac{1}{m}\sum_{i=1}^{m}\left\lVert \mathbf{x}^{(i)} - \boldsymbol{\mu}_{c^{(i)}}\right\rVert^2$$
+
+$c^{(i)}$ is the cluster that example $i$ belongs to and $\boldsymbol{\mu}_{c^{(i)}}$ is that cluster's centre (**centroid**). In words: the average squared distance from each point to its own centre.
+
+> **Named mistake: The Unlucky Start.** Different random starting centres can lead to different, worse groupings. Run K-means several times from different starts and keep the run with the lowest cost. scikit-learn does this with `n_init`, and its default "k-means++" start spreads the first centres apart.
+
+#%% plan Two moves, repeated
+1. Start the two centres at 1 and 4.
+2. **Assign:** each customer joins whichever centre is closer.
+3. **Move:** each centre jumps to the average of the customers who joined it.
+4. Repeat for three rounds and watch the centres settle.
+5. Confirm with scikit-learn's `KMeans`.
+
+#%% code
+# Long way: K-means by hand on the six customers.
+visits = np.array([1.0, 2.0, 3.0, 10.0, 11.0, 12.0])
+centres = np.array([1.0, 4.0])
+for round_number in range(1, 4):
+    nearest = np.abs(visits[:, None] - centres[None, :]).argmin(axis=1)     # which centre is closest to each customer
+    centres = np.array([visits[nearest == k].mean() for k in range(2)])     # move each centre to its group's average
+    print(f"round {round_number}: groups {nearest}, centres {centres}")
+
+# Shortcut: sklearn.
+from sklearn.cluster import KMeans
+km = KMeans(n_clusters=2, n_init=10, random_state=0).fit(visits.reshape(-1, 1))
+print("sklearn centres:", np.sort(km.cluster_centers_.ravel()))
+assert np.allclose(np.sort(km.cluster_centers_.ravel()), [2, 11])
+
+#%% md
+## 10.1 How many clusters?
+
+There is no single right answer; it depends on what you will *do* with the groups. Two aids:
+
+| Aid | How to read it |
+|---|---|
+| **Elbow plot** | Plot cost against $K$. Cost always falls as $K$ grows; look for the bend where extra clusters stop helping much |
+| **Silhouette score** | From −1 to 1. Higher means points sit close to their own cluster and far from the others |
+
+The better question is practical: if marketing can run three campaigns, use three clusters.
+
+**Question the plot answers:** how many customer types does the data suggest?
+
+#%% plan How many groups?
+1. Make 300 customers from three hidden types (orders per month, average spend).
+2. Scale both columns so neither dominates the distance.
+3. Run K-means for K = 2 to 7, recording the cost and the silhouette score each time.
+4. Plot cost against K, and draw the groups found with K = 3.
+
+#%% code
+from sklearn.metrics import silhouette_score
+
+# 300 customers described by orders per month and average spend (three hidden types).
+customers = np.vstack([rng.normal([3, 250], [1.0, 40], (100, 2)),
+                       rng.normal([12, 300], [2.0, 50], (100, 2)),
+                       rng.normal([6, 900], [1.5, 90], (100, 2))])
+customers[:, 0] = customers[:, 0].clip(min=0.5)                      # nobody places a negative number of orders
+customers_scaled = StandardScaler().fit_transform(customers)        # distances need comparable scales
+
+ks = range(2, 8)
+inertia = [KMeans(k, n_init=10, random_state=0).fit(customers_scaled).inertia_ for k in ks]
+silhouette = [silhouette_score(customers_scaled, KMeans(k, n_init=10, random_state=0).fit_predict(customers_scaled)) for k in ks]
+
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 3.4))
+ax1.plot(ks, inertia, color=BLUE, marker="o")
+ax1.set(title="Elbow: cost stops falling quickly after K = 3", xlabel="K", ylabel="cost (inertia)")
+labels = KMeans(3, n_init=10, random_state=0).fit_predict(customers_scaled)
+for k, colour, marker in zip(range(3), [BLUE, ORANGE, AQUA], ["o", "s", "^"]):
+    ax2.scatter(customers[labels == k, 0], customers[labels == k, 1], s=14, color=colour, marker=marker, label=f"group {k + 1}")
+ax2.set(title="Three customer groups", xlabel="orders per month", ylabel="average spend (Rs)")
+ax2.legend(); plt.tight_layout(); plt.show()
+print("silhouette by K:", {k: round(float(s), 2) for k, s in zip(ks, silhouette)})
+
+#%% md
+## 10.2 Other clustering methods
+
+| Method | Idea | Choose it when |
+|---|---|---|
+| **K-means** | Centres and nearest-centre assignment | Roughly round, similar-sized groups; large data |
+| **DBSCAN** | Groups are dense regions; sparse points are labelled noise | Odd-shaped groups; you want outliers flagged; you do not know $K$ |
+| **Hierarchical (agglomerative)** | Merge the two closest groups, repeatedly, into a tree | You want a hierarchy, such as cuisine families |
+| **Gaussian mixture (GMM)** | Each group is a bell-shaped cloud; every point gets a probability per group | Overlapping groups; you want "70% regular, 30% premium" |
+
+<details><summary><b>Check yourself:</b> You run K-means without scaling on "orders per month" (1–20) and "average spend" (100–1500 rupees). What goes wrong?</summary>
+
+Distance is dominated by spend, whose numbers are a hundred times larger. Orders per month is effectively ignored and the clusters become horizontal bands of spend. Scale first.
+</details>
+
+---
+# 11. PCA: fewer columns, same picture
+
+> **Meera:** "Too many columns. Show it on one chart."
+
+**In plain words.** A rider's phone logs speed in km/h and also in miles/h. Two columns, one piece of information. **Principal component analysis (PCA)** finds new axes that capture the most spread in the data, so a few of them can stand in for many original columns.
+
+Think of photographing a long loaf of bread. From the side you see its full length; from the end you see a small square. PCA picks the camera angle that shows the most.
+
+**By hand.** A point sits at (3, 4). The new axis points along (0.6, 0.8), a direction of length 1. The point's coordinate on that axis is the dot product:
+
+3 × 0.6 + 4 × 0.8 = 1.8 + 3.2 = **5**.
+
+Two numbers became one, and here nothing was lost because the point lies exactly on that axis.
+
+**The steps**
+
+1. Scale each feature (subtract the mean, divide by the standard deviation).
+2. Find the direction of greatest spread: the first **principal component**.
+3. Find the next direction, at right angles to the first, and so on.
+4. Keep the first few and **project** the data onto them with dot products.
+
+The **explained variance ratio** tells you what share of the total spread each component keeps.
+
+| Use PCA for | Do not use PCA for |
+|---|---|
+| Plotting many-column data in 2-D | Fixing overfitting (use regularization) |
+| Compressing features before a slow model | Features whose meaning you must keep: components are blends |
+
+For 2-D pictures of very tangled data, **t-SNE** and **UMAP** often separate groups better than PCA. They are for looking, not for feeding into models: distances between far-apart groups in those plots are not reliable.
+
+#%% plan Squeeze six columns into two
+1. Project one point onto a new axis by hand, with a dot product.
+2. Build six trip columns that secretly repeat just two facts: trip length and traffic.
+3. Scale the columns, then run PCA.
+4. Read off how much of the spread each new axis keeps.
+
+#%% code
+from sklearn.decomposition import PCA
+
+print("projection by hand:", np.dot([3, 4], [0.6, 0.8]), " (hand: 5)")
+
+# Six rider-trip columns that mostly repeat two underlying facts: trip length and traffic.
+length, traffic = rng.normal(5, 2, 300), rng.normal(0, 1, 300)
+trips = np.column_stack([length, length * 0.62, length * 3 + traffic * 4, traffic, traffic * 2 + 1, length + traffic])
+trips += rng.normal(0, 0.15, trips.shape)
+
+pca = PCA().fit(StandardScaler().fit_transform(trips))
+print("share of spread kept by each component:", pca.explained_variance_ratio_.round(3))
+print("first two together:", pca.explained_variance_ratio_[:2].sum().round(3))
+
+#%% md
+**Read the output.** Two components keep nearly all of the spread, which matches how the data was made: six columns, two real facts.
+
+<details><summary><b>Check yourself:</b> PCA reports explained variance ratios 0.50, 0.30, 0.15, 0.05. How many components keep at least 90%?</summary>
+
+Three: 0.50 + 0.30 + 0.15 = 0.95. Two would keep only 0.80.
+</details>

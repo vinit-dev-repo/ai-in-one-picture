@@ -1,0 +1,463 @@
+#%% md
+---
+# 3. Linear regression: predicting a number
+
+> **Meera:** "Tell customers how long their delivery will take."
+
+**The story.** Three past orders from the same kitchen:
+
+| Distance | Delivery time |
+|---|---|
+| 1 km | 13 min |
+| 2 km | 16 min |
+| 3 km | 19 min |
+
+A new order is 4 km away. **What time would you promise, and how did you decide?** Decide before reading on.
+
+**By hand.** Each extra kilometre added 3 minutes. Going back from 1 km to 0 km leaves 10 minutes, the time spent before the rider even moves. So 4 km takes 10 + 3 × 4 = **22 minutes**.
+
+You just built a linear regression model. The "3 minutes per km" and the "10 minutes to start" are its two parameters.
+
+**The formula.**
+
+$$f_{w,b}(x) = w\,x + b$$
+
+| Symbol | Name | In the story |
+|---|---|---|
+| $x$ | feature | distance in km |
+| $w$ | weight (slope) | minutes added per km: 3 |
+| $b$ | bias (intercept) | minutes before the rider moves: 10 |
+| $f_{w,b}(x)$ or $\hat{y}$ | prediction | promised delivery time |
+
+Multiplying applies the per-km cost to this order's distance. Adding $b$ puts back the fixed starting time.
+
+#%% fig training_loop
+#%% md
+## 3.1 The cost function: how wrong is a line?
+
+Real data never sits on a perfect line, so we need a score for "how bad is this choice of $w$ and $b$?"
+
+**By hand.** Try a worse guess, $w = 2$, $b = 10$:
+
+| $x$ | Prediction $2x+10$ | Truth $y$ | Error | Error² |
+|---|---|---|---|---|
+| 1 | 12 | 13 | −1 | 1 |
+| 2 | 14 | 16 | −2 | 4 |
+| 3 | 16 | 19 | −3 | 9 |
+
+Sum of squared errors = 14. Divide by $2m = 6$ and the cost is **2.33**. The true line ($w=3$) has cost 0.
+
+**The formula (squared error cost).**
+
+$$J(w,b) = \frac{1}{2m}\sum_{i=1}^{m}\left(f_{w,b}(x^{(i)}) - y^{(i)}\right)^2$$
+
+Squaring makes every error positive and makes big misses count much more. Dividing by $m$ gives an average, so the cost does not grow just because we have more orders. The extra 2 is cosmetic: it cancels when we take the slope later.
+
+**Why this formula, and the alternative.** Mean absolute error (MAE) averages the plain sizes of the errors: (1 + 2 + 3) / 3 = 2 here.
+
+- **Squared error** punishes one 30-minute miss far more than three 10-minute misses. It is smooth, so the maths below works cleanly. It is the default.
+- **Absolute error** treats every minute of error the same. Use it when a few freak orders (a rider's flat tyre) should not drag the whole line.
+
+#%% plan Give a line a score
+1. Write down the three distances and the three real delivery times.
+2. Prediction = weight × distance + bias.
+3. Error = prediction − truth, for every order.
+4. Square the errors, add them up, divide by 2 × the number of orders. That number is the cost.
+5. Try two different lines and compare their costs. The lower cost is the better line.
+
+#%% code
+# Long way: the cost, exactly as in the table.
+x = np.array([1.0, 2.0, 3.0])        # distance in km
+y = np.array([13.0, 16.0, 19.0])     # delivery time in minutes
+
+def predict(x, w, b):
+    return w * x + b                  # minutes per km times km, plus the starting time
+
+def cost(x, y, w, b):
+    errors = predict(x, w, b) - y     # how far each prediction is from the truth
+    return (errors ** 2).sum() / (2 * len(x))
+
+print("cost at w=2, b=10:", round(cost(x, y, 2, 10), 3), "  (hand result: 2.333)")
+print("cost at w=3, b=10:", cost(x, y, 3, 10))
+print("prediction for 4 km:", predict(4, 3, 10), "minutes")
+
+#%% md
+## 3.2 Gradient descent: finding the best line automatically
+
+**In plain words.** Imagine standing on a hillside in thick fog, wanting to reach the valley. You feel which way the ground slopes under your feet, take a small step downhill, and repeat. The "hill" is the cost $J$. Your position is $(w, b)$. The valley floor is the best line.
+
+#%% fig bowl
+#%% md
+**By hand.** Start at $w = 2$, $b = 10$ with step size $\alpha = 0.1$.
+
+- Slope for $w$: average of (error × $x$) = (−1×1 + −2×2 + −3×3) / 3 = −14/3 = **−4.67**
+- Slope for $b$: average of the errors = (−1 − 2 − 3) / 3 = **−2**
+- New $w$ = 2 − 0.1 × (−4.67) = **2.467**
+- New $b$ = 10 − 0.1 × (−2) = **10.2**
+
+$w$ moved towards the true value 3. $b$ drifted slightly above 10 and comes back as $w$ catches up over later steps.
+
+**The formula.** Repeat until the cost stops falling, updating both parameters **at the same time**:
+
+$$w \leftarrow w - \alpha\,\frac{\partial J}{\partial w},\qquad b \leftarrow b - \alpha\,\frac{\partial J}{\partial b}$$
+
+$$\frac{\partial J}{\partial w} = \frac{1}{m}\sum_{i}\left(f(x^{(i)})-y^{(i)}\right)x^{(i)},\qquad \frac{\partial J}{\partial b} = \frac{1}{m}\sum_{i}\left(f(x^{(i)})-y^{(i)}\right)$$
+
+$\alpha$ is the **learning rate**: the size of each step. The partial derivative is the slope of the hill in that direction. The minus sign means "walk downhill".
+
+| Learning rate | What happens |
+|---|---|
+| Too small | Correct, but painfully slow |
+| About right | Cost falls on every step and flattens out |
+| Too large | Steps overshoot the valley; cost bounces or explodes |
+
+#%% plan Let the computer find the line
+1. Start with any guess for `w` and `b`.
+2. Measure which way the cost slopes: once for `w`, once for `b`.
+3. Move both a small step in the downhill direction. The step size is `alpha`.
+4. Repeat thousands of times, recording the cost each time.
+5. Compare the result with scikit-learn's one-line answer.
+
+#%% code
+# Long way: gradient descent written out.
+def gradients(x, y, w, b):
+    errors = predict(x, w, b) - y
+    return (errors * x).mean(), errors.mean()      # slope for w, slope for b
+
+w, b, alpha = 2.0, 10.0, 0.1
+dw, db = gradients(x, y, w, b)
+print(f"first step: slopes ({dw:.3f}, {db:.3f}) -> w={w - alpha*dw:.3f}, b={b - alpha*db:.3f}  (hand: 2.467, 10.2)")
+
+def gradient_descent(x, y, w, b, alpha, steps):
+    history = []
+    for _ in range(steps):
+        dw, db = gradients(x, y, w, b)
+        w, b = w - alpha * dw, b - alpha * db       # update both together
+        history.append(cost(x, y, w, b))
+    return w, b, history
+
+w_gd, b_gd, history = gradient_descent(x, y, 0.0, 0.0, alpha=0.1, steps=5000)
+print(f"after 5000 steps from (0, 0): w={w_gd:.3f}, b={b_gd:.3f}")
+
+# Shortcut: scikit-learn solves the same problem in one line.
+from sklearn.linear_model import LinearRegression
+lr = LinearRegression().fit(x.reshape(-1, 1), y)
+print(f"sklearn                     : w={lr.coef_[0]:.3f}, b={lr.intercept_:.3f}")
+assert np.allclose([w_gd, b_gd], [lr.coef_[0], lr.intercept_], atol=1e-3)
+
+#%% md
+**Question the plot answers:** does a bigger learning rate always get us to the bottom faster?
+
+#%% plan Race three step sizes
+1. Run gradient descent for 60 steps with a small, a medium and a large learning rate.
+2. Record the cost after every step.
+3. Draw one line per learning rate and see which reaches the bottom first.
+
+#%% code
+fig, ax = plt.subplots()
+for alpha, colour in [(0.01, BLUE), (0.1, ORANGE), (0.3, AQUA)]:
+    _, _, h = gradient_descent(x, y, 0.0, 0.0, alpha, 60)
+    ax.plot(h, color=colour, label=f"alpha = {alpha}")
+ax.set(xlabel="step", ylabel="cost J", yscale="log", title="Cost per step for three learning rates")
+ax.legend()
+plt.show()
+
+#%% md
+**Read the plot.** A falling curve means learning is working. This plot of cost against steps is called a **learning curve**, and it is the first thing to check when training misbehaves.
+
+**Experiment (predict, change, run, observe, explain).** In the cell above, change `0.3` to `0.5`. *Before running*, write down whether the cost will fall faster, fall slower, or rise. Then run it. What changed, and what does that say about step size?
+
+<details><summary>What you should see</summary>
+
+The cost climbs instead of falling: each step jumps past the valley and lands higher up the opposite slope. The cure is a smaller $\alpha$. A common search is 0.001, 0.003, 0.01, 0.03, 0.1, ... picking the largest value where the cost still falls steadily.
+</details>
+
+**Why gradient descent, and the alternative.** For linear regression there is also a direct formula, the **normal equation**, which `LinearRegression` uses. It needs no learning rate and no loop.
+
+- Use the **direct solution** for linear regression with up to a few thousand features.
+- Use **gradient descent** for everything else: logistic regression, neural networks, huge datasets. It is the one method that carries through this whole sheet.
+
+## 3.3 Many features at once
+
+One feature is rarely enough. With $n$ features the model is:
+
+$$f_{\mathbf{w},b}(\mathbf{x}) = w_1x_1 + w_2x_2 + \dots + w_nx_n + b = \mathbf{w}\cdot\mathbf{x} + b$$
+
+**By hand.** Weights: 3 min per km, 1 min per prep-minute, 6 min if raining. Order: 2 km, 10 min prep, raining. Bias 8.
+
+3×2 + 1×10 + 6×1 + 8 = **30 minutes**.
+
+The multiply-then-add across matching positions is the **dot product**. Writing it as one operation on whole arrays is **vectorization**: shorter code, and much faster because NumPy does the loop in optimised machine code.
+
+#%% plan One prediction from several features
+1. Line up the weights and this order's feature values in the same order.
+2. Slow way: loop over the pairs, multiply each pair, keep a running total.
+3. Fast way: one call to the dot product does the same thing.
+4. Do it for a whole table of orders at once with `@`, and check the shapes.
+
+#%% code
+w_vec = np.array([3.0, 1.0, 6.0])      # minutes per km, per prep-minute, for rain
+x_vec = np.array([2.0, 10.0, 1.0])     # this order: 2 km, 10 min prep, raining
+b = 8.0
+
+# Long way: one feature at a time.
+total = 0.0
+for w_j, x_j in zip(w_vec, x_vec):
+    total += w_j * x_j                  # each feature's contribution in minutes
+print("loop      :", total + b)
+
+# Shortcut: the dot product.
+print("vectorized:", np.dot(w_vec, x_vec) + b, "  (hand result: 30)")
+
+# A whole table of orders at once: (m, n) @ (n,) -> (m,)
+X_small = np.array([[2, 10, 1], [5, 20, 0]], dtype=float)
+print("shapes", X_small.shape, "@", w_vec.shape, "->", (X_small @ w_vec + b).shape, "| predictions", X_small @ w_vec + b)
+
+#%% md
+> **Named mistake: The Unscaled Race.** Distance runs from 0 to 9. Prep time runs from 5 to 25. Without scaling, the cost surface is a long thin valley and gradient descent zig-zags for thousands of steps. Scale the features (section 2.2) and the valley becomes a round bowl that it walks straight down.
+
+## 3.4 The real model, and how to score it
+
+Now the full QuickBite data, through the pipeline from section 2.
+
+| Metric | Formula | Read it as |
+|---|---|---|
+| **MAE** | average of $\lvert y-\hat{y}\rvert$ | "We are off by this many minutes on a typical order" |
+| **RMSE** | $\sqrt{\text{average of }(y-\hat{y})^2}$ | Like MAE, but big misses weigh more |
+| **R²** | $1-\dfrac{\sum(y-\hat{y})^2}{\sum(y-\bar{y})^2}$ | Share of the variation explained. 1 is perfect; 0 is no better than always guessing the average |
+
+#%% plan Train the real model and grade it
+1. Chain the preparation recipe and a linear regression into one pipeline.
+2. Fit it on the training orders.
+3. Predict delivery times for the validation orders, which it has never seen.
+4. Measure how far off it is: MAE, RMSE and R².
+5. Compare with a do-nothing baseline that always guesses the average time.
+
+#%% code
+from sklearn.metrics import mean_absolute_error, root_mean_squared_error, r2_score
+
+time_model = make_pipeline(make_prep(), LinearRegression()).fit(X_train, yt_train)
+pred_val = time_model.predict(X_val)
+print(f"validation  MAE {mean_absolute_error(yt_val, pred_val):.2f} min | "
+      f"RMSE {root_mean_squared_error(yt_val, pred_val):.2f} min | R2 {r2_score(yt_val, pred_val):.3f}")
+
+# A baseline tells you whether the model earned its keep: always predict the average time.
+baseline = np.full(len(yt_val), yt_train.mean())
+print(f"baseline    MAE {mean_absolute_error(yt_val, baseline):.2f} min  (always guess the average)")
+
+#%% md
+## 3.5 Curves from a straight-line model: feature engineering
+
+**In plain words.** If delivery time bends with distance (traffic gets worse on long trips), a straight line cannot follow it. Give the model a new column, distance², and it can. The model is still "linear" because it is still a weighted sum; we only changed the ingredients.
+
+Creating new columns from old ones is **feature engineering**. Adding powers is **polynomial regression**.
+
+**Experiment.** The next cell fits curves of degree 1, 3 and 12 to ten noisy points. *Before running*, predict which degree will have the lowest training error, and which will look most sensible.
+
+#%% plan Bend the line three ways
+1. Make ten noisy orders from a gently curved truth.
+2. For degree 1, 3 and 12: add powers of distance as new columns, then fit a linear model.
+3. Draw each fitted curve over the ten points and print its training error.
+
+#%% code
+from sklearn.preprocessing import PolynomialFeatures
+
+xs = np.linspace(0, 9, 10)
+ys = 10 + 3 * xs + 0.35 * xs**2 + rng.normal(0, 3, 10)       # gently curved truth plus noise
+grid = np.linspace(0, 9, 200)
+
+fig, axes = plt.subplots(1, 3, figsize=(10, 3.2), sharey=True)
+for ax, degree, colour in zip(axes, [1, 3, 12], [BLUE, AQUA, ORANGE]):
+    curve = make_pipeline(PolynomialFeatures(degree), StandardScaler(), LinearRegression()).fit(xs.reshape(-1, 1), ys)
+    train_mae = mean_absolute_error(ys, curve.predict(xs.reshape(-1, 1)))
+    ax.scatter(xs, ys, color=INK, s=18, zorder=3)
+    ax.plot(grid, curve.predict(grid.reshape(-1, 1)), color=colour)
+    ax.set(title=f"degree {degree}: train MAE {train_mae:.1f}", xlabel="distance (km)", ylim=(0, 80))
+axes[0].set_ylabel("delivery (min)")
+plt.tight_layout(); plt.show()
+
+#%% md
+<details><summary><b>Check yourself:</b> Degree 12 has the lowest training error. Why is it the worst model?</summary>
+
+It passes through every training point by wriggling wildly between them, so its prediction for a new 4.5 km order can be absurd. It learned the noise, not the trend. Low training error with high error on new data is **overfitting**, the subject of the next section.
+</details>
+
+---
+# 4. Overfitting and regularization
+
+> **Meera:** "It works on old orders and fails on new ones."
+
+**In plain words.**
+
+| Problem | Also called | Student analogy | Sign |
+|---|---|---|---|
+| **Underfitting** | high bias | Did not study enough; fails every paper | Bad on training **and** on new data |
+| **Good fit** | — | Understood the subject | Good on both |
+| **Overfitting** | high variance | Memorised last year's paper word for word | Great on training, bad on new data |
+
+**Three cures for overfitting**
+
+1. **Get more training data.** The surest cure when it is available.
+2. **Use fewer or simpler features.** Less room to memorise.
+3. **Regularization.** Keep all the features but discourage large weights.
+
+**Regularization, by hand.** Suppose weights are $w = [3,\ 0.5]$, with $\lambda = 1$ and $m = 3$. The penalty added to the cost is
+
+(3² + 0.5²) / (2 × 3) = 9.25 / 6 = **1.54**.
+
+Large weights now cost something, so the model only keeps a weight large if it truly pays for itself in lower error. Smaller weights mean a smoother, calmer curve.
+
+**The formula (ridge, or L2).**
+
+$$J(\mathbf{w},b) = \underbrace{\frac{1}{2m}\sum_{i}\left(f(\mathbf{x}^{(i)})-y^{(i)}\right)^2}_{\text{fit the data}} + \underbrace{\frac{\lambda}{2m}\sum_{j}w_j^2}_{\text{keep weights small}}$$
+
+$\lambda$ (lambda) sets the balance. $\lambda = 0$ means no penalty. A huge $\lambda$ flattens every weight to nearly zero and the model underfits. The bias $b$ is not penalised.
+
+**Why this formula, and the alternatives**
+
+| Name | Penalty | Effect | Use it when |
+|---|---|---|---|
+| **Ridge (L2)** | $\lambda\sum w_j^2$ | Shrinks all weights smoothly | Default; most features carry some signal |
+| **Lasso (L1)** | $\lambda\sum \lvert w_j\rvert$ | Pushes some weights to exactly 0 | You suspect many features are useless and want them dropped |
+| **Elastic net** | a mix of both | Shrinks and drops | Many correlated features |
+
+#%% plan Tame the wild curve
+1. Compute the penalty from the hand example, to check the formula.
+2. Refit the degree-12 curve twice: once with no penalty, once with λ = 1.
+3. Draw both curves on the same ten points.
+4. Separately: add five columns of pure noise and let lasso decide which weights survive.
+
+#%% code
+from sklearn.linear_model import Ridge, Lasso
+
+# Long way: the penalty from the hand calculation.
+w_demo, lam, m_demo = np.array([3.0, 0.5]), 1.0, 3
+print("penalty by hand:", round(lam * (w_demo ** 2).sum() / (2 * m_demo), 3), " (expected 1.542)")
+
+# Shortcut: Ridge tames the degree-12 curve from section 3.5. In sklearn, lambda is called alpha.
+fig, ax = plt.subplots()
+ax.scatter(xs, ys, color=INK, s=18, zorder=3, label="orders")
+for lam, colour in [(0.0, ORANGE), (1.0, BLUE)]:
+    tamed = make_pipeline(PolynomialFeatures(12), StandardScaler(), Ridge(alpha=lam) if lam else LinearRegression())
+    tamed.fit(xs.reshape(-1, 1), ys)
+    ax.plot(grid, tamed.predict(grid.reshape(-1, 1)), color=colour, label=f"degree 12, lambda = {lam:g}")
+ax.set(ylim=(0, 80), xlabel="distance (km)", ylabel="delivery (min)", title="Same features, with and without the penalty")
+ax.legend(); plt.show()
+
+# Lasso drops features: add 5 columns of pure noise and see which weights survive.
+noise = pd.DataFrame(rng.normal(size=(len(X_train), 5)), columns=[f"noise{i}" for i in range(5)], index=X_train.index)
+Xn = pd.concat([X_train[["distance_km", "rain", "peak_hour"]], noise], axis=1)
+lasso = make_pipeline(StandardScaler(), Lasso(alpha=0.5)).fit(Xn, yt_train)
+print({name: round(float(weight), 2) for name, weight in zip(Xn.columns, lasso[-1].coef_)})
+
+#%% md
+**Read the output.** The noise columns end with weight 0 (or close to it): lasso has done feature selection for you.
+
+<details><summary><b>Check yourself:</b> You raise lambda from 1 to 10,000. What happens to training error and why?</summary>
+
+Training error rises. The penalty now dominates the cost, so the model shrinks every weight towards zero and predicts almost the same value for every order. That is underfitting (high bias). $\lambda$ is chosen on the validation set, section 7.
+</details>
+
+---
+# 5. Logistic regression: predicting yes or no
+
+> **Meera:** "Warn me if an order will be late: yes or no."
+
+**The story.** Late or on time is a category, not a number. Still, "how likely is it to be late?" is a number between 0 and 1, and that we can predict.
+
+**Why not just reuse linear regression?** A line can output −0.3 or 1.7, which mean nothing as probabilities. One far-away order would also tilt the whole line and shift the yes/no cut-off for everyone.
+
+**In plain words.** Keep the weighted sum, then squash it into the range 0 to 1 with an S-shaped curve called the **sigmoid**.
+
+**By hand.** Score $z = 0.5 \times \text{distance} - 2$. For a 6 km order, $z = 1$.
+
+- Sigmoid of 1 = 1 / (1 + e⁻¹) = 1 / 1.368 = **0.73**. The model says: 73% chance of being late.
+- At $z = 0$ the sigmoid gives exactly 0.5. Here that is 4 km: the **decision boundary**. Longer trips are predicted late, shorter ones on time.
+
+**The formula.**
+
+$$z = \mathbf{w}\cdot\mathbf{x} + b,\qquad f_{\mathbf{w},b}(\mathbf{x}) = \sigma(z) = \frac{1}{1+e^{-z}} = P(y=1\mid \mathbf{x})$$
+
+Predict "late" when $f \ge 0.5$, which is the same as $z \ge 0$.
+
+#%% fig sigmoid
+#%% md
+## 5.1 The loss: punishing confident mistakes
+
+**By hand.** The model said 0.73 for our 6 km order.
+
+- If the order really was late ($y=1$): loss = −ln(0.73) = **0.31**. Small, because the model was mostly right.
+- If it was on time ($y=0$): loss = −ln(1 − 0.73) = −ln(0.27) = **1.31**. Larger, because the model leaned the wrong way.
+- Had the model said 0.99 and been wrong: −ln(0.01) = **4.6**. Confident and wrong is punished hardest.
+
+**The formula (log loss, also called binary cross-entropy).**
+
+$$L\left(f, y\right) = -y\,\ln(f) - (1-y)\,\ln(1-f),\qquad J(\mathbf{w},b)=\frac{1}{m}\sum_i L\left(f(\mathbf{x}^{(i)}), y^{(i)}\right)$$
+
+When $y=1$ only the first term survives; when $y=0$ only the second.
+
+> **Named mistake: The Wrong Ruler.** Using squared error with the sigmoid makes the cost surface bumpy, full of dips where gradient descent gets stuck. Log loss gives one smooth bowl with a single lowest point. Match the loss to the task: squared error for numbers, log loss for probabilities.
+
+A pleasant surprise: the gradient descent update has the same form as before, $\frac{1}{m}\sum (f - y)\,x$. Only $f$ changed.
+
+#%% plan From a score to a probability, then train
+1. Squash the score `z` into a number between 0 and 1 with the sigmoid.
+2. Compute the loss twice: once if the order really was late, once if it was not.
+3. Train with the same loop as before: predict, compare with the truth, nudge `w` and `b` downhill.
+4. Check the learned `w` and `b` against scikit-learn.
+
+#%% code
+def sigmoid(z):
+    return 1 / (1 + np.exp(-z))          # squashes any number into the range 0 to 1
+
+z = 0.5 * 6 - 2
+p = sigmoid(z)
+print(f"z = {z}, probability late = {p:.3f}   (hand: 0.73)")
+print(f"loss if truly late    : {-np.log(p):.3f}   (hand: 0.31)")
+print(f"loss if truly on time : {-np.log(1 - p):.3f}   (hand: 1.31)")
+
+# Long way: logistic regression trained with the same gradient descent loop, on one scaled feature.
+d_train = StandardScaler().fit_transform(X_train[["distance_km"]]).ravel()
+t_train = yl_train.to_numpy()
+w, b = 0.0, 0.0
+for _ in range(3000):
+    f = sigmoid(w * d_train + b)
+    w, b = w - 0.5 * ((f - t_train) * d_train).mean(), b - 0.5 * (f - t_train).mean()
+
+# Shortcut: sklearn. C is the INVERSE of lambda, so a huge C means "almost no regularization".
+from sklearn.linear_model import LogisticRegression
+clf1 = LogisticRegression(C=1e6).fit(d_train.reshape(-1, 1), t_train)
+print(f"by hand w={w:.3f}, b={b:.3f} | sklearn w={clf1.coef_[0,0]:.3f}, b={clf1.intercept_[0]:.3f}")
+assert np.allclose([w, b], [clf1.coef_[0, 0], clf1.intercept_[0]], atol=1e-2)
+
+#%% plan The real late-order model
+1. Chain the preparation recipe and logistic regression.
+2. Fit on the training orders.
+3. Ask for probabilities, not just yes or no.
+4. Check accuracy on the validation orders.
+
+#%% code
+# The real late-order model: all features, through the pipeline.
+late_model = make_pipeline(make_prep(), LogisticRegression(max_iter=1000)).fit(X_train, yl_train)
+proba_val = late_model.predict_proba(X_val)[:, 1]        # column 1 = probability of class 1 (late)
+print("first five probabilities:", proba_val[:5].round(2))
+print("validation accuracy:", round(late_model.score(X_val, yl_val), 3))
+
+#%% md
+## 5.2 More than two classes
+
+| Situation | Example | Tool | Output |
+|---|---|---|---|
+| **Binary** | late / on time | sigmoid | one probability |
+| **Multiclass** (exactly one label) | cuisine is pizza, biryani, salad or dessert | **softmax** | one probability per class, adding to 1 |
+| **Multi-label** (several can be true) | order contains a drink? a dessert? a veg dish? | one sigmoid per label | independent probabilities |
+
+**Softmax, by hand.** Scores for three classes are 2, 1, 0. Take $e$ to each power: 7.39, 2.72, 1.00. Their sum is 11.11. Divide each by the sum: **0.67, 0.24, 0.09**. Bigger scores get bigger shares, and the shares add to 1.
+
+$$P(y=k\mid\mathbf{x}) = \frac{e^{z_k}}{\sum_{j} e^{z_j}}$$
+
+`LogisticRegression` switches to softmax by itself when it sees more than two classes.
+
+#%% code
+scores = np.array([2.0, 1.0, 0.0])
+print("softmax by hand:", (np.exp(scores) / np.exp(scores).sum()).round(2), " (hand: 0.67, 0.24, 0.09)")
