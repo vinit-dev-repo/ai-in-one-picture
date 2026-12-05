@@ -156,6 +156,7 @@ def style_markdown(text):
         line = line.replace("<details><summary>", f'<details><summary style="color:{TEAL};cursor:pointer;">')
         out.append(line); i += 1
     body = re.sub(r"\n{3,}", "\n\n", "\n".join(out)).strip("\n")
+    body = body.replace("<code>", f'<code style="{CODE}">')        # code written as HTML, e.g. inside <summary>
     return f'<div style="{PANEL}">\n\n{body}\n\n</div>'
 
 
