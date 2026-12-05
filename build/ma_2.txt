@@ -4,7 +4,7 @@
 
 > **Marco:** "What price earns the most?"
 
-**The story.** A glass costs Marco &#36;10 to make. At price $p$ he sells about $100 - 2p$ glasses a day: the higher the price, the fewer the buyers. At &#36;20 he sells 60 glasses and earns (20 − 10) × 60 = &#36;600. **Should he raise the price or lower it?**
+**The story.** A party jug of fresh juice costs Marco &#36;10 to make. At price $p$ he sells about $100 - 2p$ jugs a day: the higher the price, the fewer the buyers. At &#36;20 he sells 60 jugs and earns (20 − 10) × 60 = &#36;600. **Should he raise the price or lower it?**
 
 **In plain words.** The **derivative** of profit with respect to price answers exactly that: "if I nudge the price up a tiny bit, how fast does profit change?" Positive means raising the price helps. Negative means it hurts. **Zero means you are standing at the top of the hill** (or the bottom of a valley).
 
@@ -162,7 +162,7 @@ The rules below each measure a region of one picture. The statistics sheet, `03-
 
 In Bayes' rule, $P(B)$ is the **prior** (what you believed before), $P(A \mid B)$ the **likelihood** (how well the evidence fits), and $P(B \mid A)$ the **posterior** (what you believe after).
 
-**A second example that surprises people.** 1% of &#36;500 notes handed to Marco are fake. His checking pen flags 95% of fakes, and wrongly flags 2% of real notes. The pen flags a note. **How likely is it to be fake?** Most people say 95%.
+**A second example that surprises people.** 1% of &#36;50 notes handed to Marco are fake. His checking pen flags 95% of fakes, and wrongly flags 2% of real notes. The pen flags a note. **How likely is it to be fake?** Most people say 95%.
 
 Out of 10,000 notes: 100 are fake, and 95 of those are flagged. 9,900 are real, and 198 of those are flagged. Flagged notes: 293. Fake among them: 95 / 293 = **32%**.
 

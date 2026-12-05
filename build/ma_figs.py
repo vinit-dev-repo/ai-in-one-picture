@@ -89,7 +89,7 @@ def tangent():
         s.text(X(p), oy + 16, str(p), size=11, fill=MUTED, anchor="middle")
     for v in (200, 400, 600, 800):
         s.text(ox - 8, Y(v) + 4, str(v), size=11, fill=MUTED, anchor="end"); s.line(ox, Y(v), X(50), Y(v), stroke=RULE, sw=0.5)
-    s.text(X(50), oy + 34, "price per glass ($)", size=11.5, fill=MUTED, anchor="end")
+    s.text(X(50), oy + 34, "price per jug ($)", size=11.5, fill=MUTED, anchor="end")
     s.text(ox + 8, Y(880) + 8, "daily profit ($)", size=11.5, fill=MUTED)
     f = lambda p: (p - 10) * (100 - 2 * p)
     s.path([(X(p / 4), Y(f(p / 4))) for p in range(40, 201)], BLUE_L, 1.8)

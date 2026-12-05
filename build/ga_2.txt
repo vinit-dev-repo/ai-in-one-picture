@@ -68,7 +68,7 @@ manual = [
     {"id": "P5", "text": "Refunds are paid to the original payment method within 7 working days of pickup."},
     {"id": "P6", "text": "Installation of air conditioners and water purifiers is free within city limits."},
     {"id": "P7", "text": "A service engineer visit can be booked on the app or by calling the helpline."},
-    {"id": "P8", "text": "Engineer visits under warranty are free; outside warranty a visit fee of $400 applies."},
+    {"id": "P8", "text": "Engineer visits under warranty are free; outside warranty a visit fee of $40 applies."},
     {"id": "P9", "text": "To claim warranty, keep the invoice and the serial number on the product label."},
     {"id": "P10", "text": "Extended warranty for two more years can be bought within 90 days of purchase."},
 ]

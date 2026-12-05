@@ -41,7 +41,7 @@ This table is the **confusion matrix**.
 | Lean towards | When a miss is... | Example |
 |---|---|---|
 | **Recall** | costly | Missing a late order means an angry customer and a refund |
-| **Precision** | cheap, but a false alarm is costly | Each alarm sends a &#36;50 apology voucher |
+| **Precision** | cheap, but a false alarm is costly | Each alarm sends a &#36;5 apology voucher |
 
 **The threshold is a dial.** Predicting "late" at probability ≥ 0.5 is only a default. Lower the threshold and you catch more late orders (recall up) with more false alarms (precision down). Raise it and the opposite happens.
 

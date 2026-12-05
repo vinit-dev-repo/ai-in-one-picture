@@ -79,6 +79,7 @@ Run each notebook from the top. Every notebook is saved with its outputs, so you
 | `assets/` | every diagram as a standalone SVG, grouped by sheet |
 | `build/` | the sources the notebooks are generated from, and the scripts that build them |
 | `requirements.txt` | what to install to run them locally |
+| `LICENSE` | the MIT licence |
 
 ## Guides to each sheet
 
@@ -104,3 +105,7 @@ Run each notebook from the top. Every notebook is saved with its outputs, so you
 Written and maintained by Vinit Kumar Sharma. The choice of topics follows widely used introductory courses in machine learning, deep learning and NLP so that nothing standard is missing; the stories, explanations, examples, code and diagrams here are original.
 
 Found a mistake or an unclear step? Open an issue with the sheet number and section.
+
+## Licence
+
+Released under the [MIT Licence](LICENSE). You may use, copy and adapt the material, including for teaching, provided the copyright notice is kept.

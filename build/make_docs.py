@@ -181,7 +181,8 @@ R += ["", "```", "01 Python -> 02 Maths -> 03 Statistics -> 04 Machine Learning 
       "| `guides/` | one guide per sheet: what it covers, how it teaches, its sections, diagrams and named mistakes |",
       "| `assets/` | every diagram as a standalone SVG, grouped by sheet |",
       "| `build/` | the sources the notebooks are generated from, and the scripts that build them |",
-      "| `requirements.txt` | what to install to run them locally |", "",
+      "| `requirements.txt` | what to install to run them locally |",
+      "| `LICENSE` | the MIT licence |", "",
       "## Guides to each sheet", ""]
 R += [f'- [{s["n"]}. {s["title"]}](guides/{s["n"]}-{s["slug"]}.md): {s["gives"]}' for s in SHEETS]
 R += ["", "## Conventions used throughout", "",
@@ -192,6 +193,7 @@ R += ["", "## Conventions used throughout", "",
       "## About", "",
       "Written and maintained by Vinit Kumar Sharma. The choice of topics follows widely used introductory courses in machine learning, deep learning and NLP so that nothing standard is missing; "
       "the stories, explanations, examples, code and diagrams here are original.", "",
-      "Found a mistake or an unclear step? Open an issue with the sheet number and section.", ""]
+      "Found a mistake or an unclear step? Open an issue with the sheet number and section.", "",
+      "## Licence", "", "Released under the [MIT Licence](LICENSE). You may use, copy and adapt the material, including for teaching, provided the copyright notice is kept.", ""]
 open(os.path.join(OUT, "README.md"), "w", encoding="utf-8").write("\n".join(R))
 print("wrote README.md and", len(SHEETS), "guides |", total("code_cells"), "code cells,", total("figures"), "diagrams,", total("mistakes"), "mistakes,", total("checks"), "checks")
