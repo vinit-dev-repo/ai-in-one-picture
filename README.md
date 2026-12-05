@@ -40,7 +40,7 @@ Work through them in order. Each one assumes the ones before it.
 
 ## How every sheet teaches
 
-The method is the same in all nine, so once you know it for one you know it for all. The full version is in [TEACHING-STYLE.md](TEACHING-STYLE.md).
+The method is the same in all nine, so once you know it for one you know it for all.
 
 1. **A request in a story.** A named person asks for something concrete. The next idea appears only when the story needs it.
 2. **In plain words.** The idea with no jargon.
@@ -77,7 +77,6 @@ Run each notebook from the top. Every notebook is saved with its outputs, so you
 | `01-...ipynb` to `09-...ipynb` | the nine sheets, with outputs |
 | `guides/` | one guide per sheet: what it covers, how it teaches, its sections, diagrams and named mistakes |
 | `assets/` | every diagram as a standalone SVG, grouped by sheet |
-| `TEACHING-STYLE.md` | the method used to write the sheets, as a reusable specification |
 | `build/` | the sources the notebooks are generated from, and the scripts that build them |
 | `requirements.txt` | what to install to run them locally |
 
