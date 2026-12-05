@@ -6,9 +6,9 @@
 
 **In plain words.** Learn what *normal* looks like from thousands of ordinary orders. Then flag anything that would be very unlikely if it were normal. You need almost no examples of fraud to do this, which is the point: fraud is rare and keeps changing shape.
 
-**By hand.** Normal order values average &#36;300 with a standard deviation of &#36;50. A &#36;500 order arrives.
+**By hand.** Normal order values average &#36;30 with a standard deviation of &#36;5. A &#36;50 order arrives.
 
-- It is (500 − 300) / 50 = **4 standard deviations** above average.
+- It is (50 − 30) / 5 = **4 standard deviations** above average.
 - For a bell curve, about 99.7% of values fall within 3. This order is far outside. Flag it.
 
 #%% fig bell
@@ -43,12 +43,12 @@ With several features, multiply the densities: $p(\mathbf{x}) = p(x_1)\,p(x_2)\c
 def gaussian_density(x, mu, sigma):
     return np.exp(-((x - mu) ** 2) / (2 * sigma ** 2)) / (np.sqrt(2 * np.pi) * sigma)
 
-print(f"density at $300: {gaussian_density(300, 300, 50):.5f} | at $500: {gaussian_density(500, 300, 50):.2e}")
+print(f"density at $30: {gaussian_density(30, 30, 5):.5f} | at $50: {gaussian_density(50, 30, 5):.2e}")
 
 # Long way: two features (order value, number of items). Train on normal orders only.
-normal_train = np.column_stack([rng.normal(300, 50, 1000), rng.normal(3, 1, 1000)])
-val_normal = np.column_stack([rng.normal(300, 50, 200), rng.normal(3, 1, 200)])
-val_odd = np.array([[520, 3], [90, 9], [310, 9.5], [600, 1], [300, 7.5], [130, 2]], dtype=float)   # known bad orders
+normal_train = np.column_stack([rng.normal(30, 5, 1000), rng.normal(3, 1, 1000)])
+val_normal = np.column_stack([rng.normal(30, 5, 200), rng.normal(3, 1, 200)])
+val_odd = np.array([[52, 3], [9, 9], [31, 9.5], [60, 1], [30, 7.5], [13, 2]], dtype=float)   # known bad orders
 X_val_anom = np.vstack([val_normal, val_odd])
 y_val_anom = np.array([0] * 200 + [1] * 6)
 
@@ -190,7 +190,7 @@ This setup, where the future depends only on the current state and action, is a 
 
 #%% fig rl
 #%% md
-**The story.** A rider is on a street with five stops in a row. Stop 1 has a &#36;45 pickup and stop 5 has a &#36;50 pickup; reaching either ends the trip. Each move takes time, so $\gamma = 0.9$. **From stop 2, should the rider go left or right?**
+**The story.** A rider is on a street with five stops in a row. Stop 1 has a pickup worth 45 points and stop 5 has one worth 50 points; reaching either ends the trip. Each move takes time, so $\gamma = 0.9$. **From stop 2, should the rider go left or right?**
 
 **By hand.**
 
@@ -236,7 +236,7 @@ assert np.allclose(Q[1], [40.5, 36.45])        # stop 2 matches the hand calcula
 
 <details><summary>What you should see</summary>
 
-At stop 2 the rider now goes right. With $\gamma = 0.99$ the far &#36;50 is barely discounted (0.99³ × 50 ≈ 48.5), so it beats the near &#36;45 (0.99 × 45 ≈ 44.6). A higher discount factor means more patience.
+At stop 2 the rider now goes right. With $\gamma = 0.99$ the far 50 points are barely discounted (0.99³ × 50 ≈ 48.5), so they beat the near 45 (0.99 × 45 ≈ 44.6). A higher discount factor means more patience.
 </details>
 
 ## 14.1 From a five-stop street to the real world

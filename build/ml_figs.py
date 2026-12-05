@@ -220,7 +220,7 @@ def kmeans():
 
 
 def bell():
-    s = Svg(W, 320, "Anomaly detection: how ordinary is this value?", "A bell curve of normal order values centred on 300 dollars with standard deviation 50. Values in the far tails have very low density and are flagged. A 500 dollar order sits four standard deviations out.")
+    s = Svg(W, 320, "Anomaly detection: how ordinary is this value?", "A bell curve of normal order values centred on 30 dollars with standard deviation 5. Values in the far tails have very low density and are flagged. A 500 dollar order sits four standard deviations out.")
     ox, oy, sx, sy = 420, 262, 1.62, 22000                      # x in dollars around 300
     X = lambda v: ox + sx * (v - 300)
     pdf = lambda v: math.exp(-((v - 300) ** 2) / 5000) / (50 * math.sqrt(2 * math.pi))
@@ -230,13 +230,13 @@ def bell():
     s.line(X(90), oy, X(530), oy, stroke=MUTED)
     s.path([(X(v), Y(v)) for v in range(100, 521, 2)], AQUA_L, 1.8)
     for v in (150, 200, 250, 300, 350, 400, 450, 500):
-        s.text(X(v), oy + 18, str(v), size=12, fill=MUTED, anchor="middle")
+        s.text(X(v), oy + 18, str(v // 10), size=12, fill=MUTED, anchor="middle")
     s.text(X(520), oy + 38, "order value ($)", size=12, fill=MUTED, anchor="end")
     s.text(X(300), Y(300) - 10, "typical orders", size=13, weight=700, fill=INK, anchor="middle")
     s.text(X(125), oy - 30, "flag zone", size=12, weight=700, fill=INK, anchor="middle")
     s.text(X(462), oy - 30, "flag zone", size=12, weight=700, fill=INK, anchor="middle")
     s.dot(X(500), oy, 5.5, fill=SAND)
-    s.text(X(506), oy - 30, "$500", size=12, fill=SOFT, anchor="middle")
+    s.text(X(506), oy - 30, "$50", size=12, fill=SOFT, anchor="middle")
     s.box(742, 62, 214, 126, "The rule", ["learn mean and sd from", "normal orders", "p(x) below epsilon -> flag", "epsilon tuned on validation"], "slate")
     return s.render(), "The flagged zones are where the density p(x) falls below the threshold epsilon: more than 3 standard deviations from the mean here.", "Bell curve with anomaly thresholds"
 
@@ -266,8 +266,8 @@ def rl():
     s.arrow([(400, 86), (578, 86)], "action: go left or right", 1, label_at=(489, 84))
     s.arrow([(580, 126), (402, 126)], "new state and reward", 2, label_at=(489, 154))
     x0, y0, cw = 90, 228, 160
-    labels = [("Stop 1", "$45, trip ends", "sand"), ("Stop 2", "best: go left", "slate"), ("Stop 3", "best: go right", "slate"),
-              ("Stop 4", "best: go right", "slate"), ("Stop 5", "$50, trip ends", "sand")]
+    labels = [("Stop 1", "45 points, trip ends", "sand"), ("Stop 2", "best: go left", "slate"), ("Stop 3", "best: go right", "slate"),
+              ("Stop 4", "best: go right", "slate"), ("Stop 5", "50 points, trip ends", "sand")]
     for k, (name, sub, kind) in enumerate(labels):
         s.box(x0 + k * cw, y0, cw - 12, 64, name, [sub], kind, center=True)
     s.arrow([(x0 + cw + 20, y0 + 84), (x0 + 60, y0 + 84)])
