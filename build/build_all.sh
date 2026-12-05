@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Rebuild every notebook, its diagrams and the README files. Run from this folder.
+# Rebuild every notebook, its diagrams and the README. Run from this folder.
 set -e
 OUT=..
 b() { nb=$1; figs=$2; assets=$3; shift 3; python3 build.py "$OUT/$nb.ipynb" "$figs" "$OUT/assets/$assets" "$@"; }

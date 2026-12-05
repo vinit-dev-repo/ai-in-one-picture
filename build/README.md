@@ -9,7 +9,7 @@ The notebooks are generated, not edited by hand. Edit the sources here and rebui
 | `svgkit.py` | the small drawing kit: boxes, badges, right-angle connectors |
 | `style.py` | turns markdown into the styled panels, tables and callouts |
 | `build.py` | assembles a notebook, runs every cell, writes the SVG files |
-| `make_docs.py` | writes the top-level README and the guides from the sources |
+| `make_docs.py` | writes the top-level README from the sources |
 | `build_all.sh` | rebuilds everything |
 
 Source prefixes: `py` Python, `ma` maths, `st` statistics, `ml` machine learning, `dl` deep learning, `cv` computer vision, `nl` NLP, `ga` generative AI, `ai` the AI big picture.

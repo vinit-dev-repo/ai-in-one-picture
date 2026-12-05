@@ -1,4 +1,4 @@
-"""Write the repository's README files from the notebook sources, so the docs never drift from the notebooks."""
+"""Write the repository README from the notebook sources, so its counts and index never drift from the notebooks."""
 import importlib, os, re, sys
 
 OUT = sys.argv[1]
@@ -79,60 +79,7 @@ for s in SHEETS:
 SHORT = {'01': 'Enough Python to read and write every other sheet', '02': 'Linear algebra and calculus, with first probability', '03': 'Probability, distributions, confidence intervals, hypothesis tests', '04': 'Classical machine learning, end to end', '05': 'Neural networks, from one neuron to a trained digit reader', '06': 'How computers see: convolutions to vision transformers', '07': 'Text, from counting words to attention and transformers', '08': 'LLMs, prompting, RAG, tools, agents, MCP, fine-tuning, evaluation', '09': 'Search, games, planning, logic, and responsible AI'}
 WORLD = {'01': 'Corner Library, a lending library', '02': 'Fresh Press, a juice stall', '03': 'Sweet Spot, a sweet shop', '04': 'QuickBite, a food-delivery app', '05': 'A postal sorting office', '06': 'LeafLens, a plant-nursery app', '07': 'Tea Junction, an online tea shop', '08': "HomeTech's support assistant", '09': 'Pico, a campus delivery robot'}
 
-METHOD = """Ideas in this sheet follow the same steps, in this order. A small idea may skip a step; none changes the order.
-
-| Step | What you see | Why it is there |
-|---|---|---|
-| **A request** | {asker} asks for something, in a yellow strip | the next idea appears only when the story needs it |
-| **In plain words** | the idea with no jargon, usually with an everyday comparison | you can explain it to someone else before seeing any symbol |
-| **By hand** | the same idea with numbers small enough for mental arithmetic | the formula that follows is a summary of something you already did |
-| **The formula** | the arithmetic rewritten in symbols, every symbol named | notation stops being a barrier |
-| **Why this, and the alternatives** | one other method tried or compared, and when it would be better | you learn to choose, not only to apply |
-| **The plan, in plain words** | numbered steps before each code cell | you know what the code will do before reading it |
-| **Code** | the long way first, then the library shortcut, with a check that they agree | the shortcut is never magic |
-| **A diagram or plot** | drawn to answer one stated question | pictures carry structure that prose cannot |
-| **A named mistake** | the trap, a memorable name, and the cure | mistakes with names are easier to spot in your own work |
-| **Check yourself** | a question with the answer folded away | you find out whether it stuck before moving on |
-"""
-
-
-def guide(s):
-    L = [f'# {s["n"]}. {s["title"]}', "",
-         f'[![Open in Colab]({BADGE})]({COLAB}{s["file"]})', "",
-         f'Notebook: [`{s["file"]}`](../{s["file"]})', "",
-         "## What this sheet is", "", s["gives"], "",
-         f'- **Story world:** {s["world"]}', f'- **Before you start:** {s["needs"]}',
-         f'- **Size:** {len(s["sections"])} sections, {s["code_cells"]} runnable code cells, {len(s["figures"])} diagrams, {len(s["mistakes"])} named mistakes, {s["checks"]} self-check questions.',
-         f'- **Good to know:** {s["notes"]}', "",
-         "## How it teaches", "", METHOD.format(asker=s["asker"]),
-         "### What is worked by hand here", "", s["hand"], "",
-         "## The path through the sheet", "",
-         f'Each section opens with a request from {s["asker"]}. The request is the reason the idea is needed.', "",
-         f'| # | {s["asker"]} asks | Idea it leads to |', "|---|---|---|"]
-    L += [f'| {n} | "{q}" | {idea.split(" | ")[0]} |' for n, q, idea in s["requests"]]
-    L += ["", "## Sections", ""] + [f"{n}. {t}" for n, t in s["sections"]]
-    L += ["", "## Plans before code", "", "Each code cell is preceded by its steps in everyday language. The plans in this sheet:", ""] + [f"- {p}" for p in s["plans"]]
-    L += ["", "## Diagrams", "", f'The diagrams are embedded in the notebook and also stored as SVG files in [`assets/{s["assets"]}/`](../assets/{s["assets"]}/).', "",
-          "| File | Shows | Take-away |", "|---|---|---|"]
-    L += [f'| `{f}` | {alt} | {cap} |' for f, cap, alt in s["figures"]]
-    if s["mistakes"]:
-        L += ["", "## Named mistakes", "", "Each is introduced where it bites, and all are collected with their cures in the sheet's quick-reference section.", ""] + [f"- {m}" for m in s["mistakes"]]
-    L += ["", "## How to study it", "",
-          "1. Read the request and the plain-words explanation. Stop and say it back in your own words.",
-          "2. Do the hand calculation on paper before reading the worked version.",
-          "3. Read the plan, then predict what the code cell will print. Run it and compare.",
-          "4. Change one number in the cell and predict the effect before running it again.",
-          "5. Answer \"Check yourself\" without scrolling up. Open the answer only after committing to one.",
-          "6. At the end, cover the right-hand column of the named-mistakes table and recall each cure.", "",
-          "## Running it", "",
-          f'- **Colab:** use the badge above. Nothing to install.',
-          "- **Locally:** `pip install -r requirements.txt`, then open the notebook in Jupyter or VS Code and run all cells from the top.", ""]
-    return "\n".join(L)
-
-
-os.makedirs(os.path.join(OUT, "guides"), exist_ok=True)
-for s in SHEETS:
-    open(os.path.join(OUT, "guides", f'{s["n"]}-{s["slug"]}.md'), "w", encoding="utf-8").write(guide(s))
+NEEDS = {'01': 'nothing', '02': '01', '03': '01, 02', '04': '01 to 03', '05': '01, 02, 04', '06': '05', '07': '04, 05', '08': '01 (07 helps)', '09': '01'}
 
 total = lambda k: sum(len(s[k]) if isinstance(s[k], list) else s[k] for s in SHEETS)
 R = ["# AI in One Picture", "",
@@ -143,10 +90,10 @@ R = ["# AI in One Picture", "",
      f'{len(SHEETS)} notebooks · {total("code_cells")} runnable code cells · {total("figures")} diagrams · {total("mistakes")} named mistakes · {total("checks")} self-check questions', "",
      "## Start here: the learning order", "",
      "Work through them in order. Each one assumes the ones before it.", "",
-     "| # | Sheet | You learn | Story world | Open | Hobbit |", "|---|---|---|---|---|---|"]
+     "| # | Sheet | You learn | Story world | Before you start | Open |", "|---|---|---|---|---|---|"]
 for s in SHEETS:
-    R.append(f'| {s["n"]} | [{s["title"].replace(" in One Picture", "")}]({s["file"]}) | {SHORT[s["n"]]} | {WORLD[s["n"]]} | '
-             f'[![Open in Colab]({BADGE})]({COLAB}{s["file"]}) | [guide](guides/{s["n"]}-{s["slug"]}.md) |')
+    R.append(f'| {s["n"]} | [{s["title"].replace(" in One Picture", "")}]({s["file"]}) | {SHORT[s["n"]]} | {WORLD[s["n"]]} | {NEEDS[s["n"]]} | '
+             f'[![Open in Colab]({BADGE})]({COLAB}{s["file"]}) |')
 R += ["", "```", "01 Python -> 02 Maths -> 03 Statistics -> 04 Machine Learning -> 05 Deep Learning -> 06 Computer Vision", "                                                                  05 Deep Learning -> 07 NLP -> 08 Generative AI",
       "09 AI big picture: read any time after 01; it ties the others together", "```", "",
       "### Shorter routes", "",
@@ -156,18 +103,9 @@ R += ["", "```", "01 Python -> 02 Maths -> 03 Statistics -> 04 Machine Learning 
       "| statistics for analysis, A/B tests and interviews | 01, then 03 |",
       "| deep learning for images | 01, 02, 04 (sections 1 to 7), 05, 06 |",
       "| a map of the whole field before going deep | 09 first |", "",
-      "## How every sheet teaches", "",
-      "The method is the same in all nine, so once you know it for one you know it for all.", "",
-      "1. **A request in a story.** A named person asks for something concrete. The next idea appears only when the story needs it.",
-      "2. **In plain words.** The idea with no jargon.",
-      "3. **By hand.** Numbers small enough to do on paper.",
-      "4. **The formula.** The same arithmetic in symbols, every symbol named.",
-      "5. **Why this, and the alternatives.** What else could be used, and when.",
-      "6. **The plan, in plain words.** Numbered steps before every code cell.",
-      "7. **Code.** The long way, then the library shortcut, with a check that they agree.",
-      "8. **A diagram** that answers one stated question.",
-      "9. **A named mistake** and its cure.",
-      "10. **Check yourself.** A question with the answer folded away.", "",
+      "## How the sheets work", "",
+      "Every sheet is one story in which someone keeps asking for things, and each request needs one new idea. "
+      "The idea is explained in plain words, worked by hand with small numbers, and then coded, with a diagram, a named mistake and a self-check question along the way.", "",
       "## Running the notebooks", "",
       "**In Colab.** Click a badge in the table above. The notebooks use only libraries Colab already has, and the diagrams are embedded, so there is nothing to install or upload.", "",
       "**On your machine.**", "", "```bash", f"git clone https://github.com/{REPO}.git", "cd ai-in-one-picture", "pip install -r requirements.txt", "jupyter lab", "```", "",
@@ -178,13 +116,12 @@ R += ["", "```", "01 Python -> 02 Maths -> 03 Statistics -> 04 Machine Learning 
       "## What is in the repository", "",
       "| Path | Contents |", "|---|---|",
       "| `01-...ipynb` to `09-...ipynb` | the nine sheets, with outputs |",
-      "| `guides/` | one guide per sheet: what it covers, how it teaches, its sections, diagrams and named mistakes |",
       "| `assets/` | every diagram as a standalone SVG, grouped by sheet |",
       "| `build/` | the sources the notebooks are generated from, and the scripts that build them |",
       "| `requirements.txt` | what to install to run them locally |",
       "| `LICENSE` | the MIT licence |", "",
-      "## Guides to each sheet", ""]
-R += [f'- [{s["n"]}. {s["title"]}](guides/{s["n"]}-{s["slug"]}.md): {s["gives"]}' for s in SHEETS]
+      "## What each sheet covers", ""]
+R += [f'- **{s["n"]}. {s["title"]}.** {s["gives"]}' for s in SHEETS]
 R += ["", "## Conventions used throughout", "",
       "- A data table has one **row per example** and one **column per feature**. The exceptions are stated where they occur.",
       "- Random numbers are seeded, so you see the same output on every run.",
@@ -196,4 +133,4 @@ R += ["", "## Conventions used throughout", "",
       "Found a mistake or an unclear step? Open an issue with the sheet number and section.", "",
       "## Licence", "", "Released under the [MIT Licence](LICENSE). You may use, copy and adapt the material, including for teaching, provided the copyright notice is kept.", ""]
 open(os.path.join(OUT, "README.md"), "w", encoding="utf-8").write("\n".join(R))
-print("wrote README.md and", len(SHEETS), "guides |", total("code_cells"), "code cells,", total("figures"), "diagrams,", total("mistakes"), "mistakes,", total("checks"), "checks")
+print("wrote README.md |", total("code_cells"), "code cells,", total("figures"), "diagrams,", total("mistakes"), "mistakes,", total("checks"), "checks")
