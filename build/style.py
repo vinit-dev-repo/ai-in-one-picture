@@ -4,7 +4,6 @@ Everything is inline `style="..."` on plain HTML, so it survives the HTML saniti
 VS Code, JupyterLab and Colab. Markdown inside the HTML is kept after a blank line, so the
 viewer still parses bold, code and $math$ itself.
 """
-import base64
 import re
 
 # --- OopsToAha tokens (dark theme) -------------------------------------------------------
@@ -27,6 +26,18 @@ LEADS = {  # lead-in label -> keyword colour (one meaning per colour, used the s
 }
 
 
+CODE = (f"background-color:#34383d;color:{SAND};font-family:Consolas,'SF Mono',Menlo,monospace;"
+        f"font-size:0.92em;padding:1px 5px;border-radius:3px;")
+
+
+def _code_spans(line):
+    """`code` -> an explicitly coloured <code>, so no viewer's own stylesheet decides how it looks."""
+    def repl(m):
+        body = m.group(1).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("$", "&#36;").replace("*", "&#42;").replace("_", "&#95;")
+        return f'<code style="{CODE}">{body}</code>'
+    return re.sub(r"`([^`\n]+)`", repl, line)
+
+
 def _split_row(line):
     cells = re.split(r"(?<!\\)\|", line.strip().strip("|"))
     return [c.strip().replace("\\|", "|") for c in cells]
@@ -45,9 +56,9 @@ def _table(lines):
         row = (row + [""] * ncol)[:ncol]
         out.append("<tr>")
         for j, cell in enumerate(row):
-            plain = re.sub(r"\$[^$]*\$", "", cell)
+            plain = re.sub(r"<[^>]+>", "", re.sub(r"\$[^$]*\$", "", cell))
             mathy = "$" in cell and len(plain) <= 26            # a formula cell: never wrap it
-            short = len(cell) <= 30 and "<br>" not in cell
+            short = len(re.sub(r"<[^>]+>", "", cell)) <= 30 and "<br>" not in cell
             style = (f"background-color:{BG};text-align:left;vertical-align:top;padding:9px 14px;border:0;"
                      f"border-bottom:1px solid {RULE};")
             style += f"color:{INK};font-weight:600;" if j == 0 else f"color:{SOFT};font-weight:400;"
@@ -109,6 +120,12 @@ def cover(title_lead, title_rest, subtitle, colab_url=None):
 def style_markdown(text):
     """Turn one markdown cell into an OopsToAha panel."""
     lines, out, i = text.split("\n"), [], 0
+    fence = False
+    for k, raw in enumerate(lines):                       # colour inline code everywhere except inside fenced blocks
+        if raw.startswith("```"):
+            fence = not fence
+        elif not fence:
+            lines[k] = _code_spans(raw)
     in_fence = False
     while i < len(lines):
         line = lines[i]
@@ -146,6 +163,7 @@ def plan(title, steps):
     """Plain-language steps shown before a code cell: numbered badges, one sentence each."""
     rows = []
     for n, step in enumerate(steps, 1):
+        step = _code_spans(step)
         badge = (f'<span style="display:inline-block;width:26px;height:26px;border-radius:50%;background-color:{ROSE_LINE};'
                  f'color:{INK};text-align:center;line-height:26px;font-weight:700;font-size:13px;">{n}</span>')
         rows.append(f'<tr><td style="width:40px;vertical-align:top;padding:7px 4px 0 0;border:0;background-color:{BG};">{badge}</td>'
@@ -158,8 +176,9 @@ def plan(title, steps):
             + "\n".join(rows) + "\n</table>\n</div>\n</div>")
 
 
-def figure(svg_text, caption, alt):
-    uri = "data:image/svg+xml;base64," + base64.b64encode(svg_text.encode("utf-8")).decode("ascii")
+def figure(url, caption, alt):
+    """A diagram, loaded from the repository. GitHub's notebook viewer removes embedded (data:) images,
+    so the picture is referenced by its public address, which GitHub, Colab, VS Code and Jupyter all load."""
     return (f'<div style="{PANEL}padding-top:8px;">\n'
-            f'<img src="{uri}" alt="{alt}" width="100%" style="max-width:980px;display:block;">\n'
+            f'<img src="{url}" alt="{alt}" width="100%" style="max-width:980px;display:block;">\n'
             f'<div style="font-size:13.5px;color:{MUTED};margin-top:6px;">{caption}</div>\n</div>')

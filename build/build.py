@@ -41,8 +41,10 @@ def flush():
     elif kind == "fig":
         fig_no += 1
         svg, caption, alt = FIGS[arg]()
-        open(os.path.join(svg_dir, f"{fig_no:02d}-{arg.replace('_', '-')}.svg"), "w", encoding="utf-8").write(svg)
-        cells.append(new_markdown_cell(style.figure(svg, caption, alt)))
+        name = f"{fig_no:02d}-{arg.replace('_', '-')}.svg"
+        open(os.path.join(svg_dir, name), "w", encoding="utf-8").write(svg)
+        url = f"https://raw.githubusercontent.com/vinit-dev-repo/ai-in-one-picture/main/assets/{os.path.basename(os.path.normpath(svg_dir))}/{name}"
+        cells.append(new_markdown_cell(style.figure(url, caption, alt)))
 
 
 for p in parts:
