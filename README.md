@@ -4,7 +4,7 @@
 
 Each sheet teaches one area of AI as a story. Someone asks for something, and every request needs exactly one new idea. The idea is explained in plain words, worked by hand with small numbers, written as a formula, planned in everyday language, and only then coded. Diagrams, named mistakes and self-check questions run all the way through.
 
-9 notebooks · 129 runnable code cells · 63 diagrams · 82 named mistakes · 61 self-check questions
+9 notebooks · 129 runnable code cells · 70 diagrams · 82 named mistakes · 61 self-check questions
 
 ## Start here: the learning order
 

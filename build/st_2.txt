@@ -126,6 +126,9 @@ The last row uses a fact worth remembering: for independent normals, $X \pm Y \s
 
 **The 68–95–99.7 rule.** About 68% of a normal lies within 1 standard deviation of the mean, 95% within 2, and 99.7% within 3.
 
+#%% fig zruler
+
+#%% md
 **Normal as a shortcut for the binomial.** If the binomial is not too lopsided (both $np \ge 10$ and $n(1-p) \ge 10$), a normal with the same mean and variance is close. Because a bar at $x$ covers $x - 0.5$ to $x + 0.5$, add half a unit, the **continuity correction**:
 
 $$P(X \le x) \approx \Phi\!\left(\frac{x + 0.5 - np}{\sqrt{np(1-p)}}\right)$$

@@ -147,6 +147,9 @@ The median. A few very expensive houses pull the mean far above what a typical h
 | Kaju **or** leaf? | 0.40 + 0.30 − 0.15 (the 3 "both" pieces were counted twice) | 0.55 |
 | Neither? | 1 − 0.55 | 0.45 |
 
+#%% fig venn
+
+#%% md
 **The formula.** All of probability rests on three rules, the **axioms**:
 
 1. $0 \le P(A) \le 1$ for every event $A$.
@@ -242,6 +245,10 @@ Order matters (1234 is not 4321), so it is a permutation: 10 × 9 × 8 × 7 = 5,
 **In plain words.** New information shrinks the world you are looking at. **Conditional probability** $P(A \mid B)$ is the chance of $A$ once you know $B$ happened: you throw away every outcome where $B$ did not happen and look only at what is left.
 
 **By hand, part 1.** Back to the tray. Among the 8 kaju pieces, 3 have silver leaf. So $P(L \mid K) = 3/8 = 0.375$. Without knowing the piece is kaju, the chance was 0.30. Knowing "kaju" changed the chance of "leaf", so the two events are **dependent**.
+#%% fig given
+
+#%% md
+
 
 **By hand, part 2.** Two cooks pack boxes. Asha packs 60% of them and 2% of hers are underweight. Bala packs 40% and 5% of his are underweight. Think of 1,000 boxes:
 
@@ -252,6 +259,10 @@ Order matters (1234 is not 4321), so it is a permutation: 10 × 9 × 8 × 7 = 5,
 | Total | 1,000 | 32 |
 
 Chance a box is underweight: 32 / 1,000 = **0.032**. Given a box *is* underweight, chance Bala packed it: 20 / 32 = **0.625**. Bala packs fewer boxes but is behind most of the bad ones.
+#%% fig cooks
+
+#%% md
+
 
 **The formula.**
 
@@ -265,6 +276,11 @@ Chance a box is underweight: 32 / 1,000 = **0.032**. Given a box *is* underweigh
 
 In the total-probability rule the events $A_1, \dots, A_k$ must be disjoint and cover everything (here: Asha or Bala, never both, never neither). Bayes' theorem turns $P(\text{underweight} \mid \text{cook})$, which Kiran knows, into $P(\text{cook} \mid \text{underweight})$, which she wants. $P(A_j)$ is the **prior** (before seeing the box) and $P(A_j \mid B)$ the **posterior** (after).
 
+**Disjoint is not independent.** The two words are often mixed up. Disjoint events never happen together; independent events happen together exactly as often as their separate chances multiply out to.
+
+#%% fig apart
+
+#%% md
 > **Named mistake: The Flipped Condition.** Reading $P(A \mid B)$ as if it were $P(B \mid A)$. "5% of Bala's boxes are underweight" is not "5% of underweight boxes are Bala's"; the second number is 62.5%. Always say out loud which group you are standing inside.
 
 #%% plan Find the cook

@@ -10,7 +10,7 @@ Probability and statistics in full: describing data, the rules of probability, c
 
 - **Story world:** Mithai Ghar, Kiran's sweet shop, where 500-gram boxes are packed and every question is about whether a number can be trusted.
 - **Before you start:** Sheets 01 and 02.
-- **Size:** 17 sections, 17 runnable code cells, 7 diagrams, 12 named mistakes, 13 self-check questions.
+- **Size:** 17 sections, 17 runnable code cells, 14 diagrams, 12 named mistakes, 13 self-check questions.
 - **Good to know:** Every hand result is repeated in code and checked with an assert. Simulations show what a confidence level, a false-alarm rate and peeking at an A/B test really mean.
 
 ## How it teaches
@@ -105,12 +105,19 @@ The diagrams are embedded in the notebook and also stored as SVG files in [`asse
 | File | Shows | Take-away |
 |---|---|---|
 | `01-boxplot.svg` | Anatomy of a box plot | The box holds the middle half of the data. A value more than 1.5 fourth spreads beyond the box is shown on its own. |
-| `02-families.svg` | Discrete distribution families | Ask what is fixed and what is left to chance. The answer names the family. |
-| `03-sampling.svg` | Population, sample, statistic, sampling distribution | The sampling distribution is how much your statistic would wobble if the study were repeated. Its spread is the standard error. |
-| `04-coverage.svg` | What a confidence level means | The 95% belongs to the recipe: across many studies, 95% of the intervals it produces cover the true value. |
-| `05-errors.svg` | Type I and type II errors | A type I error is a false alarm and a type II error is a missed effect. For a fixed sample size, lowering one raises the other. |
-| `06-whichtest.svg` | A chooser for common tests | Settle two things first: the kind of number (a mean, a proportion, counts) and whether the groups are paired or separate. |
-| `07-regression.svg` | Regression: explained and leftover variation | The line is chosen to make the orange sticks, squared and added, as small as possible. R-squared is the share of the variation it accounts for. |
+| `02-venn.svg` | Venn diagram of the tray | Every probability on the tray is a count of pieces in a region, divided by 20. Add the regions up and you get all 20. |
+| `03-given.svg` | Conditional probability on a Venn diagram | P(leaf | kaju) is the overlap as a share of the kaju circle. Everything outside that circle has stopped mattering. |
+| `04-cooks.svg` | Bayes rule as areas of a square | Bayes' rule compares areas: each cook's share of the boxes times that cook's underweight rate. |
+| `05-apart.svg` | Disjoint events compared with independent events | Independent events must overlap (unless one is impossible). Events that cannot overlap are the opposite of independent. |
+| `06-families.svg` | Discrete distribution families | Ask what is fixed and what is left to chance. The answer names the family. |
+| `07-zruler.svg` | The 68-95-99.7 rule on a z ruler | Standardising relabels the axis in standard deviations. After that, every normal distribution is this same picture. |
+| `08-sampling.svg` | Population, sample, statistic, sampling distribution | The sampling distribution is how much your statistic would wobble if the study were repeated. Its spread is the standard error. |
+| `09-darts.svg` | Bias and variance as shots at a target | The centre is the true value and each dot is the estimate from one sample. Mean squared error adds the scatter to the squared miss of the centre. |
+| `10-coverage.svg` | What a confidence level means | The 95% belongs to the recipe: across many studies, 95% of the intervals it produces cover the true value. |
+| `11-tails.svg` | Rejection region and p-value on the standard normal curve | The rejection region is drawn before the data arrives. The p-value is the tail area measured from where your statistic actually landed. |
+| `12-errors.svg` | Type I and type II errors | A type I error is a false alarm and a type II error is a missed effect. For a fixed sample size, lowering one raises the other. |
+| `13-whichtest.svg` | A chooser for common tests | Settle two things first: the kind of number (a mean, a proportion, counts) and whether the groups are paired or separate. |
+| `14-regression.svg` | Regression: explained and leftover variation | The line is chosen to make the orange sticks, squared and added, as small as possible. R-squared is the share of the variation it accounts for. |
 
 ## Named mistakes
 
